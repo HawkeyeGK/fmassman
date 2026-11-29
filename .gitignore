@@ -37,3 +37,9 @@ local.settings.json
 # Ignore Deployment Artifacts
 **/publish/
 *.zip
+
+# Local Claude Code settings, debug dump, and sample data containing real-looking emails
+.claude/settings.local.json
+.claude/hooks-draft/
+.claude/*.bak
+.claude/worktrees/

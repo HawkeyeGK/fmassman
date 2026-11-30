@@ -4,8 +4,8 @@ Facts about where FMAssman runs. No secrets, keys or setting values belong here,
 Each fact sits under the cloud it belongs to. Last checked 2026-11-29 with read-only `az`
 commands. "Unverified" means it could not be checked from the repo or a read-only command.
 
-Status: **Azure is live. Google Cloud is planned and not set up.** Which GCP services replace
-which Azure ones is not decided yet.
+Status: **Azure is live. Google Cloud is planned and not set up.** The main GCP services are
+decided; see the Google Cloud section for what is still open.
 
 ## Azure (live)
 
@@ -20,7 +20,7 @@ which Azure ones is not decided yet.
 
 ### Custom domains
 - fmassman.com and www.fmassman.com are custom domains on the Static Web App, both Ready.
-- Registrar and DNS records: unverified.
+- Registrar and DNS: Porkbun (owner, 2026-11-29). DNS records: unverified.
 
 ### Deploys and PR previews
 - Source: GitHub HawkeyeGK/fmassman. One branch, `main`, is production. There is no staging site.
@@ -65,16 +65,45 @@ Nothing exists yet. Fill this in as resources are created, with the same heading
 section: project id and region, hosting for the client, hosting for the API, database, file
 storage, secrets, sign-in, deploy workflow, backups and point-in-time recovery, logging.
 
-Decisions still open (ask the owner before choosing):
-- Client hosting (for example Firebase Hosting or Cloud Storage with a load balancer).
-- API hosting (for example Cloud Run or Cloud Functions) and whether the Functions code moves to
-  ASP.NET Core.
-- Database (for example Firestore, or keeping Cosmos DB from Google Cloud) and how data moves.
-  FM27 starts with no migrated data (docs/BUSINESS-RULES.md section 2), which may make this simpler.
-- Sign-in to replace Static Web Apps authentication (for example Firebase Authentication or
-  Identity-Aware Proxy).
-- Secrets (Secret Manager) and how the deploy reaches them.
-- Whether fmassman.com moves to the new host, and when.
+### Decided (owner, 2026-11-29)
+- Cost: stay inside the GCP free tier. The owner's $10 per month of developer credits covers only
+  what is needed and not free.
+- Region: us-central1 for everything regional. Several free tiers (for example Cloud Storage)
+  cover only us-central1, us-east1 and us-west1.
+- Client hosting: Firebase Hosting (free tier includes the custom domain and SSL). The client is
+  a static build; the browser reads and writes Firestore directly, so there is no API tier for
+  app data.
+- Database: Firestore in Native mode, the project's `(default)` database (the only one the free
+  tier covers). Access is limited to the owner's account by Firestore security rules. FM27 starts
+  with no migrated data (docs/BUSINESS-RULES.md section 2).
+- Sign-in: Firebase Authentication with Google sign-in.
+- Server code: Cloud Run, only for work that cannot run in the browser (Miro, which needs a client
+  secret). Maximum instances: 1.
+- Environments: production only, with no second GCP project. Tests, security-rules tests and
+  local browser testing run against the Firebase Emulator Suite on the developer machine and in
+  CI. Deployed configuration and Miro are first checked in production. Firebase Hosting preview
+  channels, if used, would share the production database, so they are not used to test writes.
+- Local emulators run directly on the developer machine, not in a container: a portable JDK in a
+  folder the project points at, and the Firebase CLI as a project dependency rather than a global
+  install. Emulator downloads are cached in the user profile.
+- Backups: Firestore point-in-time recovery (PITR), which keeps 7 days of history to the minute.
+  It has no free tier and costs cents a month at this data size, paid from the credits. A
+  restore goes into a new database and is copied back under /data-change. Raw CSV exports are
+  not kept for rebuilding data. Before a bulk or destructive change, take a Firestore export to
+  Cloud Storage as well.
+- Branching: no long-running branch. The last .NET version on main is tagged, and main is then
+  reconfigured to deploy to GCP. The Azure site keeps serving its last deployment as a reference
+  until it is retired; the tag is the way back if Azure is ever needed again.
+- Domain: fmassman.com moves to Firebase Hosting by a DNS change at Porkbun once the FM27 version
+  is complete. Then the Azure project is retired.
+
+### Still open (ask the owner before choosing)
+- Project id.
+- Deploy workflow (for example GitHub Actions with Workload Identity Federation) and PR previews
+  (for example Firebase Hosting preview channels).
+- Secrets (for example Secret Manager for the Miro client secret) and how Cloud Run reaches them.
+- The Miro service design (docs/BUSINESS-RULES.md section 7).
+- Logging and cost alerts.
 
 ## Reading the logs
 

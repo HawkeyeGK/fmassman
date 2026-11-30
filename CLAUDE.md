@@ -22,8 +22,9 @@ There is no staging site: I am the only user.
 The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
 - docs/INFRASTRUCTURE.md records each fact under the cloud it belongs to. Say which cloud a
   command, setting or resource is for.
-- Keep the Azure path working until the GCP path is live and I say to retire Azure.
-  Don't remove Azure configuration, workflows or packages before then.
+- The last .NET version is tagged fm26-final. After that, main deploys to GCP, and the
+  Azure deploy workflow and .NET code can be removed. Don't delete the Azure resources
+  themselves until I say to retire Azure; the Azure site stays up as a reference.
 - Which GCP services replace which Azure ones is an architecture decision. Ask me, with
   options, before choosing.
 

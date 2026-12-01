@@ -7,13 +7,14 @@ refers to them.
 
 **Status: reviewed, 2026-11-30.** Decisions D1 to D12 and the visual direction were made by the
 owner on 2026-11-29 and are marked where they apply. Everything else is either decided earlier
-(with its source named) or an implementation detail explained in place. Still pending: the Miro
-step (section 12), and the edits to other documents listed in section 13.
+(with its source named) or an implementation detail explained in place. On 2026-11-30 the owner
+replaced the Miro integration with Squad Boards built into the app (section 12), so there is no
+server code and no Cloud Run. Still pending: the edits to other documents listed in section 13.
 
 Already decided and not reopened here: CSV import from FM View Exporter, no FM26 data migrated,
 TypeScript, React with Vite, a static single-page app on Firebase Hosting, the browser talking to
-Firestore `(default)` directly, Firebase Authentication with Google sign-in, Cloud Run only for
-Miro (at most 1 instance), us-central1, the GCP free tier with credits for what isn't free,
+Firestore `(default)` directly, Firebase Authentication with Google sign-in, us-central1, the GCP
+free tier with credits for what isn't free,
 Firestore PITR for backups, Firebase emulators on the home machine (portable JDK, firebase-tools
 as a devDependency), no long-running branch, and the tag `fm26-final`.
 
@@ -26,14 +27,14 @@ The step 1 inventory was agreed with the owner on 2026-11-29: every recommendati
 | Roster | `/` | Home | Save picker in the header. Status filter (squad / shortlist) plus tag filter. Position group badge from `Best Pos`. Salary per year, value range, derived attributes, total attributes, best in/out role, and a confidence percentage. Ranged values are marked. |
 | Role Matrix | `/matrix` | In Possession, Out Possession, Goalkeepers | One page with an In / Out / Goalkeepers switch. Filters: role category, tactic, status, tags. Goalkeepers mode shows goalkeepers × goalkeeper roles for both phases. |
 | Role Pairs | `/role-pairs` | Role Pairs | "Best fit" picks a position group instead of a hand-set badge. Status and tag filters added. Goalkeepers are left out unless goalkeeper roles are picked. |
-| Player Details | `/player/:uniqueId` | Player Details + Player Editor | Header card as today. The 47 attributes in game layout, each marked exact, range or unknown. Role grid per phase. A settings panel (tags, position group override, status). Delete. Attribute history (issue #44) as a later step. Push to Miro after the Miro step. No screenshot refresh. |
+| Player Details | `/player/:uniqueId` | Player Details + Player Editor | Header card as today. The 47 attributes in game layout, each marked exact, range or unknown. Role grid per phase. A settings panel (tags, position group override, status). Delete. Attribute history (issue #44) as a later step. No screenshot refresh. |
 | Import | `/import` | Player Upload | CSV import (section 4). |
 | Saves | `/saves` | new | Create and rename saves. The header picker switches the current save. |
 | Tags | `/tags` | Tags | The Rostered switch is removed, because status replaces it (owner, 2026-11-29). Default, Archived and order stay. |
 | Player Tags | `/tag-assignments` | Player Tags | Players × tag checkboxes, plus the position group override. |
 | Roles | `/roles` | Roles | As today. Reset loads the baseline `roles.json` that ships with the app. |
 | Tactics | `/tactics`, `/tactics/:id` | Tactics, Tactic Editor | As today. |
-| Miro | `/miro` | Miro, Miro Callback | Pending the Miro step (section 12). The Connect to Miro button moves here from the dropped Positions page. |
+| Boards | `/boards`, `/boards/:boardId` | Miro, Miro Callback | Replaced by Squad Boards built into the app (section 12). No Miro connection. |
 
 Dropped: Positions (positions come from the export; groups are fixed in code), the Error page
 (an error boundary replaces it), and the screenshot refresh and upload.
@@ -54,6 +55,7 @@ saves/{saveId}/players/{uniqueId}                identity, settings, current pro
 saves/{saveId}/attributeHistory/{uniqueId}       one per player: attributes by in-game date
 saves/{saveId}/tags/{tagId}                      tags belong to a save
 saves/{saveId}/imports/{importId}                one record per import (counts, errors)
+saves/{saveId}/boards/{boardId}                  one per squad board (section 12)
 config/roles                                     every role in one document
 tactics/{tacticId}                               tactics are shared across saves
 ```
@@ -95,7 +97,6 @@ interface Player {
   bestPos: string;                // e.g. "AM (R)"
   positionGroup: string;          // section 6
   positionGroupSetByOwner: boolean;
-  miroWidgetId?: string;          // Miro step
   updatedAt: Timestamp;
 
   // Current profile, replaced on every import. A field the export does not include keeps
@@ -206,7 +207,7 @@ service cloud.firestore {
     match /saves/{saveId}/{document=**} { allow read, write: if isOwner(); }
     match /config/roles                 { allow read, write: if isOwner(); }
     match /tactics/{tacticId}           { allow read, write: if isOwner(); }
-    // Anything not listed (for example Miro tokens, section 12) is denied to every browser.
+    // Anything not listed is denied to every browser. Boards live under saves/ (section 12).
   }
 }
 ```
@@ -493,7 +494,6 @@ firestore.indexes.json    empty at first: every query is a whole-collection read
 tests/rules/              security-rules tests
 scripts/                  with-jdk.mjs (points JAVA_HOME at the portable JDK)
 web/                      the React app (own package.json)
-miro/                     Cloud Run service, added in the Miro step (own package.json)
 .github/workflows/        ci.yml, deploy.yml
 .github/dependabot.yml
 ```
@@ -503,7 +503,7 @@ install time but add a layer that rarely pays off with two packages.
 
 Hosting config: rewrite every path to `/index.html`. Send `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin`, and a Content Security Policy that allows
-Firebase Auth and Firestore, plus `frame-src` for the Miro embed. The exact CSP is worked out
+Firebase Auth and Firestore. The exact CSP is worked out
 against the emulator and production during the build.
 
 ## 9. Local development with the Firebase emulators
@@ -545,8 +545,8 @@ Vitest, build, then the rules tests in the emulator (`actions/setup-java` with T
 check gates Dependabot PRs as well.
 
 **deploy.yml**, on push to main, after the CI job passes: sign in to Google Cloud, then
-`firebase deploy --only hosting,firestore:rules,firestore:indexes`. The Miro service deploy is
-added in the Miro step.
+`firebase deploy --only hosting,firestore:rules,firestore:indexes`. That is the whole deploy:
+there is no server code.
 
 **How GitHub Actions signs in to Google Cloud (D7, decided by the owner 2026-11-29): Workload
 Identity Federation.**
@@ -560,7 +560,7 @@ Identity Federation.**
   The Firebase team's Hosting action is documented with a key, so it is not used.
 - One-time setup, about six `gcloud` commands, each approved by the owner through the hook:
   - a deploy service account with only the roles the deploy needs (Hosting, Firestore rules and
-    indexes, later Cloud Run);
+    indexes);
   - a workload identity pool, and a GitHub provider whose condition limits it to this repo and
     branch;
   - the binding that lets that provider act as the service account.
@@ -575,7 +575,7 @@ write tests. The merge checklist becomes: every CI check passed, plus the owner'
 emulators. CLAUDE.md needs a matching edit (section 13). Considered and not chosen: Firebase
 Hosting preview channels per PR.
 
-**Dependabot.** `npm` for `/` and `/web` (and `/miro` later), plus `github-actions`. Monthly.
+**Dependabot.** `npm` for `/` and `/web`, plus `github-actions`. Monthly.
 Each ecosystem's minor and patch updates are grouped into one PR. Major versions are ignored and
 handled in the yearly upgrade session, so breaking upgrades are never mixed into the monthly PR.
 CI gates every update.
@@ -595,50 +595,104 @@ CI gates every update.
    PR that adds the web app, emulator setup and CI.
 5. A PR that adds the deploy workflow and removes the Azure workflow. From then on, main deploys
    to GCP, and the Azure site keeps serving its last build. Remind the owner, before this PR,
-   to update the guard hook for GCP: `firebase deploy` and `gcloud run deploy` ask first,
+   to update the guard hook for GCP: `firebase deploy` asks first,
    `firebase firestore:delete` and other destructive Firebase commands are refused, and the
    `func start` and `az` rules can go once Azure is retired. Claude drafts the change in
    `.claude/hooks-draft/`, and the Blocks paragraph in CLAUDE.md changes with it.
-6. Feature PRs (import, pages).
-7. The Miro step.
-8. The DNS move at Porkbun when FM27 is complete. Removing the .NET code comes after that.
+6. Feature PRs (import, pages, Squad Boards).
+7. The DNS move at Porkbun when FM27 is complete. Removing the .NET code comes after that.
 
 ## 11. Secrets, logging and cost alerts
 
 **Secrets.**
 - The browser has no secrets. The Firebase web config is public by design (section 3).
 - Deploys use Workload Identity Federation, so GitHub holds no Google key (D7).
-- The Miro client secret goes in Secret Manager and is exposed to the Cloud Run service as an
-  environment variable from a secret reference. Miro tokens are stored where only the service's
-  account can reach them. The exact place is part of the Miro step.
+- There is no server, so there are no server secrets and no Secret Manager.
 - The owner's email in the rules is not a secret and is already public (D2).
 
 **Logging** (issue #79).
 - Browser: errors are shown on screen in plain language with the Firestore error code. There is
   no separate error-log service. Each import leaves an `imports` record with counts and skipped
   rows, which is the useful history.
-- Cloud Run writes to Cloud Logging by default, inside the free logging allotment.
-  docs/INFRASTRUCTURE.md "Reading the logs" gets the read-only `gcloud logging read` command for
-  the Miro service once it exists.
+- There is no server code to log. Deploy logs are in the GitHub Actions run.
+  docs/INFRASTRUCTURE.md "Reading the logs" records where each of these is found.
 - Firestore usage (reads, writes, rule denials) is visible in the Firebase console's usage page.
 
 **Cost alerts.** A Cloud Billing budget on the project at $10 a month, emailing the owner at 50%,
 90% and 100% of actual spend and at 100% of forecast spend. A budget alerts and does not cap
 spending. An automatic cap (a function that turns off billing) is left out: at this usage it
-adds risk without real benefit. The Cloud Run maximum of 1 instance (decided) is the hard limit
-on the only compute cost.
+adds risk without real benefit. With no server, the only paid items are Firestore use beyond the
+free tier and PITR storage.
 
-## 12. Miro (pending)
+## 12. Squad Boards (replaces Miro; decided by the owner 2026-11-30)
 
-Its own step, after checking the current Miro REST API and OAuth flow (BUSINESS-RULES section
-7). Known so far:
-- A small Node and TypeScript service on Cloud Run, maximum 1 instance, us-central1, replacing
-  `MiroLogin`, `MiroExchange`, `GetMiroBoardId` and `MiroPushPlayer`.
-- The redesign checks whether its routes can require the owner's Firebase sign-in: the browser
-  sends its Firebase ID token, and the service verifies it with the Admin SDK. Today the routes
-  are open.
-- The Connect to Miro button lives on the Miro page.
-- Issues #75 to #77 (bulk sync, unrostered handling) are inputs to that step.
+**The need.** A way to lay out colour-coded player cards and drag them into shapes: squad depth by
+position, competition registration lists, matchday squads and the like. Not a pitch. Miro was
+chosen in FM26 because it was the easiest path then, not as a requirement.
+
+**Why built in rather than Miro.** Checked against the current Miro API on 2026-11-30:
+- Miro needs a client secret for sign-in and token refresh (access tokens last about an hour,
+  refresh tokens 60 days and rotate), and blocks browser calls to its API, so Miro would need a
+  Cloud Run service, Secret Manager, an OAuth flow and push or sync code.
+- Cards in Miro are copies that go stale between pushes. Built-in cards are drawn from the
+  player's latest data every time, so nothing needs pushing or syncing.
+- Without Miro, FMAssman has no server code at all: a static site plus Firestore.
+- Considered and not chosen: keeping Miro (Cloud Run, OAuth, app cards); embedding an
+  open-source whiteboard (Excalidraw, tldraw), which adds a large dependency and drawing tools
+  the owner does not need; other SaaS whiteboards, which have the same shape as Miro.
+- A clickable prototype (24 sample players, two boards) confirmed the approach with the owner.
+
+**Behaviour (first version).**
+- A save has any number of boards, each with a name, for example "Squad depth" and
+  "Registration".
+- A free canvas, not a pitch. Pan by dragging empty space, zoom with the wheel or buttons, and
+  Fit to show the whole board. Cards snap to a grid, which can be turned off.
+- A side list shows the players not yet on the board, with the status and tag filters and name
+  search. Dragging a player from it onto the board adds a card. A player can be on several
+  boards, once per board.
+- Cards move by dragging. Several can be selected (Shift-click or Shift-drag a box) and moved
+  together. Removing a card returns the player to the side list; this needs a visible button or
+  menu as well as the Delete key.
+- Headings: free text placed anywhere on the board, added by double-clicking empty space and
+  renamed by double-clicking.
+- Each card shows the position-group colour strip and badge, the name (light blue for shortlist
+  players), a few fields, and the player's tags. Each board chooses what its cards show: best
+  roles with scores ("±" where uncertain), contract and playing time, or registration (age,
+  positions). Cards follow section 7.1.
+- Pan and zoom are remembered per board in the browser only, so moving around never writes to
+  Firestore.
+
+**Data.**
+
+```ts
+interface Board {                 // saves/{saveId}/boards/{boardId}
+  name: string;
+  order: number;                  // tab order
+  cardView: 'roles' | 'contract' | 'registration';
+  snap: boolean;
+  cards: Record<string, { x: number; y: number }>;       // key: player uniqueId
+  headings: { id: string; text: string; x: number; y: number }[];
+  updatedAt: Timestamp;
+}
+```
+
+- Opening a board is one read, and the players come from the in-memory store. A drop, a
+  heading edit or a removal is one write, sent once the drag ends. A board of a few hundred cards
+  is a few tens of KB, well under the 1 MiB limit.
+- Deleting a player also removes their card from every board in the save.
+- The existing security rule for everything under a save covers boards.
+
+**Open for the build (not blocking).**
+- Tag colours: whether the owner's tags get a colour picked on the Tags page (a field on `Tag`).
+- Derived tags shown on cards, worked out from player data and never stored. Possible now:
+  under 21, no contract, contract expiring within a year, playing time. Needs fields not yet
+  captured: EU citizen and homegrown (nationality and club history; BUSINESS-RULES, Undecided).
+- Card fields: whether the per-board choice of three views is enough, or fields are picked one
+  by one.
+- Undo, multi-board actions (copy a board), and grouping frames: later, as the feature grows.
+
+Issues #75, #76 and #77 (Miro scaling, bulk sync, unrostered handling) are made unnecessary by
+this design. Closing them is the owner's call.
 
 ## 13. Proposed edits to other documents (owner approves)
 
@@ -665,13 +719,25 @@ Not made yet. To be done in the same change that settles this design.
   BUSINESS-RULES today).
 - **BUSINESS-RULES section 1 or 2 (saves):** saves are created and renamed in the app; deleting
   one goes through `/data-change` (D12).
-- **CLAUDE.md:** replace the Cosmos "Data" and "Dates and models" rules and the .NET build and
-  test commands with Firestore and npm equivalents once the GCP version is live. Update the
-  merge checklist (D8): drop the preview address; require every CI check passed and the owner's
-  emulator check. Swap the agent list (code-review and build-validator still describe .NET)
-  when the .NET code goes.
-- **INFRASTRUCTURE, Google Cloud:** fill in the project id (D11), the deploy workflow, secrets,
-  logging and budget as they are created.
+- **BUSINESS-RULES section 1 and section 7 (Miro):** Squad Boards replace Miro in FM27
+  (section 12). Remove the bullet about the open `/api/miro/*` routes from section 1 (it stays
+  true for the FM26 site on Azure only), and rewrite section 7 as "Squad boards": a save has
+  named boards of player cards placed freely; cards show the player's latest data; a player
+  appears at most once per board; deleting a player removes their cards.
+- **CLAUDE.md:** the Firestore, npm, preview and test edits were made by the owner on
+  2026-11-30. Still to change, because Miro is gone:
+  - Security: remove "The Miro service on Cloud Run is the only server code. Any change to its
+    routes or to how it checks sign-in is a security change." and replace it with "There is no
+    server code. A change that adds any is an architecture decision."
+  - Security: in "No secrets in code, logs or docs.", remove "The Miro client secret stays in
+    Secret Manager."
+  - Git step 2: the security-data-review triggers become "sign-in, firestore.rules, live-data
+    writes, secrets or the CSV import".
+  - The agents in `.claude/agents/` are swapped at cutover step 4.
+- **INFRASTRUCTURE, Google Cloud, Decided:** remove "Server code: Cloud Run … Maximum
+  instances: 1." and add "No server code: the Miro integration is replaced by Squad Boards in the
+  app." Under "Still open", remove the Secret Manager and Miro service items. Fill in the project
+  id (D11), the deploy workflow (D7), logging and budget as they are created.
 
 ## 14. Other decisions (decided by the owner 2026-11-29)
 

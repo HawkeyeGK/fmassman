@@ -7,16 +7,18 @@ is in docs/INFRASTRUCTURE.md.
 ## Environment
 Windows with PowerShell. Use PowerShell syntax, not Bash.
 
-    dotnet build fmassman.sln
-    dotnet test fmassman.Tests/fmassman.Tests.csproj
-    dotnet test fmassman.Tests/fmassman.Tests.csproj --filter "FullyQualifiedName~RoleFitTests"
+    npm ci; npm ci --prefix web
+    npm test                    # Vitest, then the security-rules tests in the emulators
+    npm test --prefix web -- roleFit   # one test file by name
+    npm run emulators           # Auth and Firestore emulators with the Emulator UI
+    npm run dev                 # Vite dev server, connected to the emulators
 
-Local runs read fmassman.Api/local.settings.json, which is git-ignored and which you do not
-read. Treat it as pointing at the live database. func start asks for approval.
-Projects and target frameworks are in ARCHITECTURAL_CONTEXT.md sections 1 and 9.
+The emulators need the portable JDK; the npm scripts point JAVA_HOME at it for their own
+process only. npm run dev runs only against the emulators. No local setting points at
+production. Project layout is in ARCHITECTURAL_CONTEXT.md.
 
-Hosting is Azure Static Web Apps today. A merge or push to main deploys to production.
-There is no staging site: I am the only user.
+Hosting is Firebase Hosting. A merge or push to main deploys to production. There is no
+staging site and there are no PR previews: I am the only user. Test in the emulators.
 
 ## Cloud move (Azure to GCP)
 The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
@@ -25,8 +27,9 @@ The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
 - The last .NET version is tagged fm26-final. After that, main deploys to GCP, and the
   Azure deploy workflow and .NET code can be removed. Don't delete the Azure resources
   themselves until I say to retire Azure; the Azure site stays up as a reference.
-- Which GCP services replace which Azure ones is an architecture decision. Ask me, with
-  options, before choosing.
+- The GCP services are decided and listed in docs/INFRASTRUCTURE.md (Google Cloud) and
+  docs/FM27-DESIGN.md. Adding a GCP service that isn't listed there, or swapping one, is an
+  architecture decision. Ask me, with options, before choosing.
 
 ## Workflow
 - Read the code you will change and its callers first. Say what you found.
@@ -45,8 +48,9 @@ The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
 ## Git
 - Code changes go on a branch with a pull request to main. Merge only when I say so, using
   gh pr merge --squash --delete-branch, and ask before running it. Before asking to merge,
-  run gh pr checks and tell me the result and the preview address. If any check failed,
-  don't merge. Never push code to main.
+  run gh pr checks and tell me the result, and tell me what to check in the emulators. If any
+  check failed, or I haven't said the emulator check is done, don't merge. Never push code to
+  main.
 - Changes that only add or edit documents may be committed straight to main. Ask before pushing.
 - Don't commit until I say the change is what I want, or I ask for a checkpoint.
   Group related changes into one commit unless I say otherwise.
@@ -55,9 +59,9 @@ The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
 - Before opening a PR or pushing:
   1. Build and test. No new failures beyond the failures already tracked in open issues.
   2. Run the code-review agent. Also run security-data-review when the change touches
-     authorization, routes in staticwebapp.config.json, live-data writes, secrets, uploads or
-     external integrations (OpenAI, Miro). Fix critical and high findings. Stop after about
-     three rounds and report what is unresolved in plain language.
+     sign-in, firestore.rules, the Miro service's routes, live-data writes, secrets, the CSV
+     import or the Miro integration. Fix critical and high findings. Stop after about three
+     rounds and report what is unresolved in plain language.
   3. Give me a summary: what changed, why, what could go wrong, what was tested.
 - Ask before git push and again before gh pr create.
 - After opening or updating a PR, wait for its checks to finish before reporting. "No checks
@@ -85,33 +89,41 @@ the matching doc edit in the same change. I approve doc edits. One home per fact
 CLAUDE.md and BUSINESS-RULES, architecture in ARCHITECTURAL_CONTEXT, infrastructure in
 docs/INFRASTRUCTURE.md, status in GitHub Issues.
 
-## Data (Cosmos DB today, database FMAMDB)
-- Pass the partition key on every query and write. Container partition keys are in
-  ARCHITECTURAL_CONTEXT.md section 2.
+## Data (Firestore, the project's (default) database)
+- The browser reads and writes Firestore directly, only through web/src/data. Collections
+  and document shapes are in ARCHITECTURAL_CONTEXT.md.
+- Keep reads low: load a save's players once per session into the store, use one-time reads
+  rather than live listeners, and don't build a page that reads every player's history
+  without asking me.
 - Dry-run first, report the counts, and wait for my approval.
-- Use /data-change for any bulk or destructive data operation.
-- Never write to live data, or send non-GET requests to the live site, without my explicit approval.
-- Treat a PR preview as using the production database and storage (bowl-madness previews on the
-  same setup did). Do not use one to test anything that writes.
+- Use /data-change for any bulk or destructive data operation, and take a Firestore export to
+  Cloud Storage first.
+- Never write to live data without my explicit approval. Local runs and tests use the
+  Firebase emulators only.
 
 ## Security
-- The API is protected by the admin role in staticwebapp.config.json, except the routes that
-  file leaves open. Any change to those routes is a security change.
-- No secrets in code, logs or docs. Connection strings and API keys (Cosmos, Blob storage,
-  OpenAI, Miro) stay in app settings.
-- Error responses must never include secrets, keys, connection strings or tokens.
+- firestore.rules is what protects the data: it allows my Google account and nothing else.
+  Any change to firestore.rules is a security change and needs matching rules tests.
+- The Miro service on Cloud Run is the only server code. Any change to its routes or to how
+  it checks sign-in is a security change.
+- No secrets in code, logs or docs. The Miro client secret stays in Secret Manager. Deploys
+  use Workload Identity Federation; never create a service-account key. The Firebase web
+  config is public by design and is not a secret.
+- Error messages must never include secrets, keys or tokens.
 
 ## Tests
-- xUnit and Moq. Plain xUnit asserts. Name tests MethodName_ExpectedBehavior or
-  MethodName_ExpectedBehavior_WhenCondition, like the existing tests.
-- Use It.IsAny<T>() in Moq setups.
+- Vitest for code, and @firebase/rules-unit-testing against the Firestore emulator for the
+  security rules. Plain expect assertions. Name tests functionName_ExpectedBehavior or
+  functionName_ExpectedBehavior_WhenCondition, like the tests ported from FM26.
+- Test data code against the Firestore emulator rather than mocking Firestore.
 - New logic gets tests. Bug fixes get a regression test. Tests never touch production data.
 
 ## Dates and models
-- Use DateTime.UtcNow, never DateTime.Now.
-- Cosmos serializes with Newtonsoft.Json, so stored models carry [JsonProperty("id")] on the
-  id property. HTTP endpoints use System.Text.Json. See ARCHITECTURAL_CONTEXT.md section 5.
-- Models shared by Api and Client live in Shared. Shared does not reference the Cosmos SDK.
+- Times the app records (created, updated, imported) use Firestore serverTimestamp(), never
+  the browser clock. In-game dates are ISO yyyy-mm-dd strings and are never converted through
+  the local time zone.
+- Types for stored documents live in web/src/data. web/src/calc and web/src/import do not
+  import Firebase or React.
 
 ## Common AI mistakes here
 - Changing error handling nobody asked about.

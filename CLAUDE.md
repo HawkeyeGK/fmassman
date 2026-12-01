@@ -59,9 +59,9 @@ The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
 - Before opening a PR or pushing:
   1. Build and test. No new failures beyond the failures already tracked in open issues.
   2. Run the code-review agent. Also run security-data-review when the change touches
-     sign-in, firestore.rules, the Miro service's routes, live-data writes, secrets, the CSV
-     import or the Miro integration. Fix critical and high findings. Stop after about three
-     rounds and report what is unresolved in plain language.
+     sign-in, firestore.rules, live-data writes, secrets or the CSV import. Fix critical and
+     high findings. Stop after about three rounds and report what is unresolved in plain
+     language.
   3. Give me a summary: what changed, why, what could go wrong, what was tested.
 - Ask before git push and again before gh pr create.
 - After opening or updating a PR, wait for its checks to finish before reporting. "No checks
@@ -104,11 +104,10 @@ docs/INFRASTRUCTURE.md, status in GitHub Issues.
 ## Security
 - firestore.rules is what protects the data: it allows my Google account and nothing else.
   Any change to firestore.rules is a security change and needs matching rules tests.
-- The Miro service on Cloud Run is the only server code. Any change to its routes or to how
-  it checks sign-in is a security change.
-- No secrets in code, logs or docs. The Miro client secret stays in Secret Manager. Deploys
-  use Workload Identity Federation; never create a service-account key. The Firebase web
-  config is public by design and is not a secret.
+- There is no server code: the browser talks to Firestore directly. A change that adds any
+  server code is an architecture decision; ask me first.
+- No secrets in code, logs or docs. Deploys use Workload Identity Federation; never create a
+  service-account key. The Firebase web config is public by design and is not a secret.
 - Error messages must never include secrets, keys or tokens.
 
 ## Tests

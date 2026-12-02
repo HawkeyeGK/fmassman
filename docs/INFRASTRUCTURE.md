@@ -4,8 +4,8 @@ Facts about where FMAssman runs. No secrets, keys or setting values belong here,
 Each fact sits under the cloud it belongs to. Last checked 2026-11-29 with read-only `az`
 commands. "Unverified" means it could not be checked from the repo or a read-only command.
 
-Status: **Azure is live. Google Cloud is planned and not set up.** The main GCP services are
-decided; see the Google Cloud section for what is still open.
+Status: **Azure is live. Google Cloud is designed and not set up.** Every GCP choice is decided
+(docs/FM27-DESIGN.md); only the project id is chosen at setup.
 
 ## Azure (live)
 
@@ -61,11 +61,11 @@ fmassman.Api/local.settings.json, which is git-ignored.
 
 ## Google Cloud (planned)
 
-Nothing exists yet. Fill this in as resources are created, with the same headings as the Azure
-section: project id and region, hosting for the client, hosting for the API, database, file
-storage, secrets, sign-in, deploy workflow, backups and point-in-time recovery, logging.
+Nothing exists yet. Fill this in as resources are created: project id and region, hosting,
+database, sign-in, deploy workflow (Workload Identity Federation roles and commands), budget,
+backups and point-in-time recovery.
 
-### Decided (owner, 2026-11-29)
+### Decided (owner, 2026-11-29 and 2026-11-30)
 - Cost: stay inside the GCP free tier. The owner's $10 per month of developer credits covers only
   what is needed and not free.
 - Region: us-central1 for everything regional. Several free tiers (for example Cloud Storage)
@@ -74,15 +74,16 @@ storage, secrets, sign-in, deploy workflow, backups and point-in-time recovery, 
   a static build; the browser reads and writes Firestore directly, so there is no API tier for
   app data.
 - Database: Firestore in Native mode, the project's `(default)` database (the only one the free
-  tier covers). Access is limited to the owner's account by Firestore security rules. FM27 starts
-  with no migrated data (docs/BUSINESS-RULES.md section 2).
+  tier covers). Access is limited to the owner's account by Firestore security rules. It starts
+  with no data migrated from Cosmos DB (docs/BUSINESS-RULES.md section 2).
 - Sign-in: Firebase Authentication with Google sign-in.
-- Server code: Cloud Run, only for work that cannot run in the browser (Miro, which needs a client
-  secret). Maximum instances: 1.
-- Environments: production only, with no second GCP project. Tests, security-rules tests and
+- Server code: none. The site is a static build on Firebase Hosting and the browser talks to
+  Firestore directly. No Cloud Run and no Secret Manager. Adding server code is an architecture
+  decision for the owner.
+- Environments: production only, with no second GCP project and no PR previews (a Firebase
+  Hosting preview channel would share the production database). Tests, security-rules tests and
   local browser testing run against the Firebase Emulator Suite on the developer machine and in
-  CI. Deployed configuration and Miro are first checked in production. Firebase Hosting preview
-  channels, if used, would share the production database, so they are not used to test writes.
+  CI. Deployed configuration is first checked in production.
 - Local emulators run directly on the developer machine, not in a container: a portable JDK in a
   folder the project points at, and the Firebase CLI as a project dependency rather than a global
   install. Emulator downloads are cached in the user profile.
@@ -94,16 +95,28 @@ storage, secrets, sign-in, deploy workflow, backups and point-in-time recovery, 
 - Branching: no long-running branch. The last .NET version on main is tagged, and main is then
   reconfigured to deploy to GCP. The Azure site keeps serving its last deployment as a reference
   until it is retired; the tag is the way back if Azure is ever needed again.
-- Domain: fmassman.com moves to Firebase Hosting by a DNS change at Porkbun once the FM27 version
+- Domain: fmassman.com moves to Firebase Hosting by a DNS change at Porkbun once the new version
   is complete. Then the Azure project is retired.
+- Deploy: GitHub Actions. ci.yml runs on every pull request and push to main (typecheck, Vitest,
+  build, security-rules tests in the emulator). deploy.yml runs on push to main after CI passes
+  and runs `firebase deploy --only hosting,firestore:rules,firestore:indexes`. GitHub signs in to
+  Google Cloud with Workload Identity Federation, trusted only for HawkeyeGK/fmassman on main,
+  acting as a deploy-only service account. There are no service-account keys. The roles and
+  setup commands are recorded here when they are run.
+- Dependency updates: Dependabot, monthly, for npm (root and web) and GitHub Actions. Minor and
+  patch updates are grouped into one PR per ecosystem; major versions wait for the yearly upgrade
+  session. CI gates every update.
+- Secrets: none. The Firebase web config is public by design, deploys use Workload Identity
+  Federation, and there is no server, so there is no Secret Manager.
+- Logging: no log service. The browser shows errors on screen with the Firestore error code,
+  each import leaves an `imports` record, deploy logs are in the GitHub Actions run, and Firestore
+  usage and rule denials are on the Firebase console's usage page.
+- Cost alerts: a Cloud Billing budget of $10 a month on the project, emailing the owner at 50%,
+  90% and 100% of actual spend and at 100% of forecast. A budget alerts and does not cap spending.
+  The only paid items are Firestore use beyond the free tier and PITR storage.
 
 ### Still open (ask the owner before choosing)
-- Project id.
-- Deploy workflow (for example GitHub Actions with Workload Identity Federation) and PR previews
-  (for example Firebase Hosting preview channels).
-- Secrets (for example Secret Manager for the Miro client secret) and how Cloud Run reaches them.
-- The Miro service design (docs/BUSINESS-RULES.md section 7).
-- Logging and cost alerts.
+- Project id: `fmassman` if it is free, otherwise `fmassman-app`. Chosen at setup.
 
 ## Reading the logs
 

@@ -26,7 +26,7 @@ The step 1 inventory was agreed with the owner on 2026-11-29: every recommendati
 
 | Page | Route | From FM26 | Notes |
 |---|---|---|---|
-| Roster | `/` | Home | Save picker in the header. Status filter (Roster, Released, Scouted, Scouted Cuts; starts on Roster and Scouted) plus tag filter. Position group badge from `Best Pos`. Salary per year, value range, derived attributes, total attributes, best in/out role, and a confidence percentage. Ranged values are marked. |
+| Roster | `/` | Home | Save picker in the header. Status filter (Roster, Released, Scouted, Scouted Cuts; starts on Roster and Scouted) plus tag filter. Position group badge from `Best Pos`. Salary per year, value range, derived attributes, total attributes, best in/out role. A score built on ranges or unknowns shows "±" (section 7.1). |
 | Role Matrix | `/matrix` | In Possession, Out Possession, Goalkeepers | One page with an In / Out / Goalkeepers switch. Filters: role category (columns), position group (players), status, tags, and a "My roles" toggle that shows only preferred roles. The toggle starts on when any role is preferred; with none preferred it is off and points to the Roles page. Goalkeepers mode shows goalkeepers × goalkeeper roles for both phases. |
 | Role Pairs | `/role-pairs` | Role Pairs | "Best fit" picks a position group instead of a hand-set badge. Status and tag filters added. Goalkeepers are left out unless goalkeeper roles are picked. |
 | Player Details | `/player/:uniqueId` | Player Details + Player Editor | Header card as today. The 47 attributes in game layout, each marked exact, range or unknown. Role grid per phase. A settings panel (tags, position group override, status). Delete. Attribute history (issue #44) as a later step. No screenshot refresh. |

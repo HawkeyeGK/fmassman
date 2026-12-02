@@ -5,11 +5,13 @@ ARCHITECTURAL_CONTEXT.md and this file is removed. Intended behavior stays in
 docs/BUSINESS-RULES.md, and where things run stays in docs/INFRASTRUCTURE.md. This document only
 refers to them.
 
-**Status: reviewed, 2026-11-30.** Decisions D1 to D12 and the visual direction were made by the
-owner on 2026-11-29 and are marked where they apply. Everything else is either decided earlier
-(with its source named) or an implementation detail explained in place. On 2026-11-30 the owner
-replaced the Miro integration with Squad Boards built into the app (section 12), so there is no
-server code and no Cloud Run. Still pending: the edits to other documents listed in section 13.
+**Status: reviewed, 2026-11-30; updated 2026-12-01.** Decisions D1 to D12 and the visual
+direction were made by the owner on 2026-11-29 and are marked where they apply. Everything else is
+either decided earlier (with its source named) or an implementation detail explained in place. On
+2026-11-30 the owner replaced the Miro integration with Squad Boards built into the app (section
+12), so there is no server code and no Cloud Run. On 2026-12-01 the owner replaced squad and
+shortlist with four statuses, made tags free per-save filters that an import can apply, and
+replaced tactics with preferred roles. The edits to other documents (section 13) are done.
 
 Already decided and not reopened here: CSV import from FM View Exporter, no FM26 data migrated,
 TypeScript, React with Vite, a static single-page app on Firebase Hosting, the browser talking to
@@ -24,19 +26,19 @@ The step 1 inventory was agreed with the owner on 2026-11-29: every recommendati
 
 | Page | Route | From FM26 | Notes |
 |---|---|---|---|
-| Roster | `/` | Home | Save picker in the header. Status filter (squad / shortlist) plus tag filter. Position group badge from `Best Pos`. Salary per year, value range, derived attributes, total attributes, best in/out role, and a confidence percentage. Ranged values are marked. |
-| Role Matrix | `/matrix` | In Possession, Out Possession, Goalkeepers | One page with an In / Out / Goalkeepers switch. Filters: role category, tactic, status, tags. Goalkeepers mode shows goalkeepers × goalkeeper roles for both phases. |
+| Roster | `/` | Home | Save picker in the header. Status filter (Roster, Released, Scouted, Scouted Cuts; starts on Roster and Scouted) plus tag filter. Position group badge from `Best Pos`. Salary per year, value range, derived attributes, total attributes, best in/out role, and a confidence percentage. Ranged values are marked. |
+| Role Matrix | `/matrix` | In Possession, Out Possession, Goalkeepers | One page with an In / Out / Goalkeepers switch. Filters: role category (columns), position group (players), status, tags, and a "My roles" toggle that shows only preferred roles. The toggle starts on when any role is preferred; with none preferred it is off and points to the Roles page. Goalkeepers mode shows goalkeepers × goalkeeper roles for both phases. |
 | Role Pairs | `/role-pairs` | Role Pairs | "Best fit" picks a position group instead of a hand-set badge. Status and tag filters added. Goalkeepers are left out unless goalkeeper roles are picked. |
 | Player Details | `/player/:uniqueId` | Player Details + Player Editor | Header card as today. The 47 attributes in game layout, each marked exact, range or unknown. Role grid per phase. A settings panel (tags, position group override, status). Delete. Attribute history (issue #44) as a later step. No screenshot refresh. |
 | Import | `/import` | Player Upload | CSV import (section 4). |
 | Saves | `/saves` | new | Create and rename saves. The header picker switches the current save. |
-| Tags | `/tags` | Tags | The Rostered switch is removed, because status replaces it (owner, 2026-11-29). Default, Archived and order stay. |
+| Tags | `/tags` | Tags | Tags of the current save. Default, Archived and order. An archived tag stays on its players but is not offered when tagging, filtering or importing. The Rostered switch is removed, because status replaces it (owner, 2026-12-01). |
 | Player Tags | `/tag-assignments` | Player Tags | Players × tag checkboxes, plus the position group override. |
-| Roles | `/roles` | Roles | As today. Reset loads the baseline `roles.json` that ships with the app. |
-| Tactics | `/tactics`, `/tactics/:id` | Tactics, Tactic Editor | As today. |
+| Roles | `/roles` | Roles | As today, plus a Preferred tick on each role (owner, 2026-12-01). Reset loads the baseline `roles.json` that ships with the app and keeps the ticks of roles still in it. |
 | Boards | `/boards`, `/boards/:boardId` | Miro, Miro Callback | Replaced by Squad Boards built into the app (section 12). No Miro connection. |
 
-Dropped: Positions (positions come from the export; groups are fixed in code), the Error page
+Dropped: Positions (positions come from the export; groups are fixed in code), Tactics and
+Tactic Editor (preferred roles replace them; owner, 2026-12-01), the Error page
 (an error boundary replaces it), and the screenshot refresh and upload.
 
 The current save is kept in app state and remembered in the browser's local storage. Player
@@ -57,11 +59,10 @@ saves/{saveId}/tags/{tagId}                      tags belong to a save
 saves/{saveId}/imports/{importId}                one record per import (counts, errors)
 saves/{saveId}/boards/{boardId}                  one per squad board (section 12)
 config/roles                                     every role in one document
-tactics/{tacticId}                               tactics are shared across saves
 ```
 
 Per-save and shared scope as agreed (owner, 2026-11-29): players, attribute history and tags belong to a
-save; roles and tactics are shared. `saveId` is a generated id, so a save can be renamed freely.
+save; roles are shared. `saveId` is a generated id, so a save can be renamed freely.
 `uniqueId` is the game's `Unique ID`, which is unique only within a save (BUSINESS-RULES
 section 2).
 
@@ -89,7 +90,7 @@ interface Player {
   name: string;
   dateOfBirth?: string;           // ISO
   heightInches?: number;          // 5'10" is stored as 70
-  status: 'squad' | 'shortlist';
+  status: 'roster' | 'released' | 'scouted' | 'scoutedCuts';   // BUSINESS-RULES section 2
   tagIds: string[];
   positions: string;              // the game's text, e.g. "M (R), AM (RL), ST (C)"
   positionList: string[];         // parsed: ["M (R)", "AM (R)", "AM (L)", "ST (C)"]
@@ -122,11 +123,10 @@ interface Tag { name: string; isDefault: boolean; isArchived: boolean; order: nu
 
 interface RolesConfig {           // config/roles
   roles: { id: string; name: string; category: string; phase: 'InPossession' | 'OutPossession';
+           preferred: boolean;    // shown by the "My roles" toggle; kept by Reset
            weights: Record<AttrKey, number> }[];
   updatedAt: Timestamp;
 }
-
-interface Tactic { name: string; inPossessionRoleIds: string[]; outPossessionRoleIds: string[]; }
 
 interface ImportRecord {
   at: Timestamp; gameDate: string; fileName: string; kind: 'squad' | 'shortlist';
@@ -206,7 +206,6 @@ service cloud.firestore {
     }
     match /saves/{saveId}/{document=**} { allow read, write: if isOwner(); }
     match /config/roles                 { allow read, write: if isOwner(); }
-    match /tactics/{tacticId}           { allow read, write: if isOwner(); }
     // Anything not listed is denied to every browser. Boards live under saves/ (section 12).
   }
 }
@@ -243,8 +242,10 @@ Also:
 
 1. The owner opens Import. The current save is shown. The in-game date field starts blank and
    is required (BUSINESS-RULES section 2).
-2. The owner picks a `.csv` file. It is read with the browser's File API and never uploaded
-   anywhere. Raw exports are not kept (INFRASTRUCTURE, backups).
+2. The owner picks one `.csv` file, with the file dialog or by dragging it onto the page. The
+   dialog offers only `.csv`, which hides the `.html` copy the exporter writes beside each
+   export. One file per import (owner, 2026-12-01). The file is read with the browser's File
+   API and never uploaded anywhere. Raw exports are not kept (INFRASTRUCTURE, backups).
 3. The file is parsed (D3). A UTF-8 BOM is removed. Rows are split respecting quotes, because
    `Position` (`"M (R), AM (RL), ST (C)"`), `Height` (`"5'10"""`) and Media Handling
    (`"Evasive, Unflappable"`) contain commas or quotes.
@@ -256,15 +257,25 @@ Also:
    other rows continue.
 6. The rows are compared with the players already in the store, and a preview shows them as
    new, updated, unchanged or skipped. Updated rows show which fields changed.
-7. The owner checks the status for new players (default: squad for a squad export, shortlist
-   for a shortlist export), optionally picks a tag for everyone in the file, and saves.
+7. The preview also shows each player's status after the import (status rule below). The owner
+   can pick any of the save's active tags to add to everyone in the file, or none, and saves.
 8. The writes go in batches of up to 500 operations. The import record is written last. The
    store reloads, and the page shows the counts with links to the players.
 
-Status rule: a player in a squad export becomes `squad`, which is how signing a scouted player
-changes status (BUSINESS-RULES section 2). A squad player found in a shortlist export stays
-`squad`. Players missing from a new squad export are left alone, because the other statuses
-(sold, released, loaned out) are still undecided in BUSINESS-RULES.
+Status rule (BUSINESS-RULES section 2): every player in a squad export becomes `roster`, which
+is how a signed or returning player changes status. In a shortlist export, new players and
+players in `released` or `scoutedCuts` become `scouted`, and `roster` players stay `roster`.
+Players not in the file are never changed. The owner moves players to Released or Scouted Cuts
+by hand on Player Details, which also removes their board cards (section 12).
+
+Tags picked on the import page are added to each player's `tagIds`; tags a player already has
+are kept (BUSINESS-RULES section 5).
+
+Considered and not chosen (owner, 2026-12-01): several files in one import (each still needs its
+own settings, and squad and shortlist imports rarely happen together); the app remembering the
+exporter folder through the File System Access API (Chrome and Edge only, with repeated
+permission prompts, for a monthly task); and a Cloud Storage drop folder (a new service, and the
+file still has to get from the home machine to the bucket).
 
 "Unchanged" means every captured field equals what the player record already holds. Those
 players get no write, except a status or tag change. If only profile fields changed, only the
@@ -427,7 +438,7 @@ open; Bootstrap was a build aid in FM26, not a preference.
 | Firebase | the `firebase` JS SDK (modular imports) | — |
 | CSV | Papa Parse (D3) | — |
 
-The filters above each table (save, status, tags, role category, tactic) are our own code. They
+The filters above each table (save, status, tags, position group, role category, My roles) are our own code. They
 decide which rows reach the table. The sort rules for personality, playing time, contract dates
 and money ranges are ours too, passed to TanStack Table as compare functions.
 
@@ -435,8 +446,9 @@ and money ranges are ours too, passed to TanStack Table as compare functions.
 
 Chosen from three rounds of mockups ("Pitchside", version 3, with the changes below).
 
-- **Palette and feel.** Cool dark slate background, teal accent, compact rows. Shortlist player
-  names in light blue. Contract expiring within a year in amber.
+- **Palette and feel.** Cool dark slate background, teal accent, compact rows. Scouted player
+  names in light blue (the info colour); Released and Scouted Cuts names, when shown, in the
+  danger colour. Contract expiring within a year in amber.
 - **Controls.** Rounded pill buttons, filter chips, save picker and position-group badges. The
   current nav item and active filters are highlighted with a teal pill.
 - **Number columns.** Right-aligned with tabular figures, so decimals line up. Each number column
@@ -468,7 +480,7 @@ Inside `web/src`:
 ```
 main.tsx, App.tsx          routes, layout, sign-in gate, error boundary
 auth/                      Google sign-in, owner check
-data/                      the only code that imports Firestore: store, saves, players, tags, roles, tactics
+data/                      the only code that imports Firestore: store, saves, players, tags, roles
 calc/                      section 5 (no Firebase, no React)
 import/                    CSV parsing and conversion (no Firebase, no React)
 pages/                     one folder per page in section 1
@@ -647,16 +659,16 @@ chosen in FM26 because it was the easiest path then, not as a requirement.
   "Registration".
 - A free canvas, not a pitch. Pan by dragging empty space, zoom with the wheel or buttons, and
   Fit to show the whole board. Cards snap to a grid, which can be turned off.
-- A side list shows the players not yet on the board, with the status and tag filters and name
-  search. Dragging a player from it onto the board adds a card. A player can be on several
+- A side list shows the Roster and Scouted players not yet on the board, with the tag filter
+  and name search. Dragging a player from it onto the board adds a card. A player can be on several
   boards, once per board.
 - Cards move by dragging. Several can be selected (Shift-click or Shift-drag a box) and moved
   together. Removing a card returns the player to the side list; this needs a visible button or
   menu as well as the Delete key.
 - Headings: free text placed anywhere on the board, added by double-clicking empty space and
   renamed by double-clicking.
-- Each card shows the position-group colour strip and badge, the name (light blue for shortlist
-  players), a few fields, and the player's tags. Each board chooses what its cards show: best
+- Each card shows the position-group colour strip and badge, the name (coloured by status, section
+  7.1), a few fields, and the player's tags. Each board chooses what its cards show: best
   roles with scores ("±" where uncertain), contract and playing time, or registration (age,
   positions). Cards follow section 7.1.
 - Pan and zoom are remembered per board in the browser only, so moving around never writes to
@@ -680,6 +692,9 @@ interface Board {                 // saves/{saveId}/boards/{boardId}
   heading edit or a removal is one write, sent once the drag ends. A board of a few hundred cards
   is a few tens of KB, well under the 1 MiB limit.
 - Deleting a player also removes their card from every board in the save.
+- Moving a player to Released or Scouted Cuts removes their card from every board in the save
+  (BUSINESS-RULES section 7). The save's boards are read (a few reads) and the status change and
+  card removals are written in one batch. A player who returns goes back to the side list.
 - The existing security rule for everything under a save covers boards.
 
 **Open for the build (not blocking).**
@@ -694,50 +709,11 @@ interface Board {                 // saves/{saveId}/boards/{boardId}
 Issues #75, #76 and #77 (Miro scaling, bulk sync, unrostered handling) are made unnecessary by
 this design. Closing them is the owner's call.
 
-## 13. Proposed edits to other documents (owner approves)
+## 13. Edits to other documents
 
-Not made yet. To be done in the same change that settles this design.
-
-- **BUSINESS-RULES section 2 (history):** replace "the new values are kept as a new snapshot
-  dated by the in-game date, and the latest snapshot is the one shown. Earlier snapshots are kept
-  for progression tracking (issue #44)" with: the player's profile values are replaced on each
-  import; the 47 attributes (ranges included) are also kept per in-game date for progression
-  tracking (issue #44); other values are not kept over time. Reword "every player and snapshot
-  belongs to a save" to "every player and their attribute history belong to a save".
-- **BUSINESS-RULES section 5 (Tags):** remove "rostered". Name colours: archived tag → danger
-  colour, status shortlist → info colour. Tags belong to a save. Roster pages start filtered to
-  status squad and to the default tags; no tags selected means any tag, so untagged players show
-  (D10).
-- **BUSINESS-RULES section 6:** the position group list and mapping from D5, and that a later
-  `Best Pos` change moves a player whose group the owner never set (removing that Undecided
-  item). Roles and tactics are shared across saves.
-- **BUSINESS-RULES section 3:** the confidence formula from D4 as the starting approach,
-  replacing "How the percentage is worked out is undecided" and the matching Undecided item.
-  Change "shown with a confidence percentage" to say a score built on ranges or unknowns shows
-  how far it could swing: "±" in tables, a score range in heatmaps (section 7.1).
-  The total attributes rule from D9 (a new rule; FM26's total is *(from code)* behavior not in
-  BUSINESS-RULES today).
-- **BUSINESS-RULES section 1 or 2 (saves):** saves are created and renamed in the app; deleting
-  one goes through `/data-change` (D12).
-- **BUSINESS-RULES section 1 and section 7 (Miro):** Squad Boards replace Miro in FM27
-  (section 12). Remove the bullet about the open `/api/miro/*` routes from section 1 (it stays
-  true for the FM26 site on Azure only), and rewrite section 7 as "Squad boards": a save has
-  named boards of player cards placed freely; cards show the player's latest data; a player
-  appears at most once per board; deleting a player removes their cards.
-- **CLAUDE.md:** the Firestore, npm, preview and test edits were made by the owner on
-  2026-11-30. Still to change, because Miro is gone:
-  - Security: remove "The Miro service on Cloud Run is the only server code. Any change to its
-    routes or to how it checks sign-in is a security change." and replace it with "There is no
-    server code. A change that adds any is an architecture decision."
-  - Security: in "No secrets in code, logs or docs.", remove "The Miro client secret stays in
-    Secret Manager."
-  - Git step 2: the security-data-review triggers become "sign-in, firestore.rules, live-data
-    writes, secrets or the CSV import".
-  - The agents in `.claude/agents/` are swapped at cutover step 4.
-- **INFRASTRUCTURE, Google Cloud, Decided:** remove "Server code: Cloud Run … Maximum
-  instances: 1." and add "No server code: the Miro integration is replaced by Squad Boards in the
-  app." Under "Still open", remove the Secret Manager and Miro service items. Fill in the project
-  id (D11), the deploy workflow (D7), logging and budget as they are created.
+Done. The owner made the CLAUDE.md edits (commits 4963f6e and 1070bc3). The BUSINESS-RULES and
+INFRASTRUCTURE edits were approved one at a time and committed on 2026-12-01 (fa6f3f7). The
+agents in `.claude/agents/` and the guard hook change at cutover steps 4 and 5 (section 10).
 
 ## 14. Other decisions (decided by the owner 2026-11-29)
 
@@ -750,9 +726,10 @@ had. FM27 has all 47 for everyone, so the totals are fixed by player type:
 - Ranges use their derived value, and a total built on ranges shows "±" like any other score.
 - Considered and not chosen: summing all 47 for everyone.
 
-**The roster's default filter (D10).** FM26 shows a player only when they have a selected tag,
-so an untagged player never appears, and imported players often have no tag. FM27:
-- A status filter (squad, shortlist), starting on squad.
+**The roster's default filter (D10; statuses updated by the owner 2026-12-01).** FM26 shows a
+player only when they have a selected tag, so an untagged player never appears, and imported
+players often have no tag. FM27:
+- A status filter (Roster, Released, Scouted, Scouted Cuts), starting on Roster and Scouted.
 - A tag filter where no tags selected means any tag. It starts on the default tags if any
   exist, otherwise on none.
 - The Role Matrix and Role Pairs pages use the same two filters.
@@ -766,8 +743,8 @@ chosen at project setup.
 one removes every player and their history, so it goes through `/data-change` with a dry-run
 count. Considered and not chosen: a Delete button with typed confirmation.
 
-Still open in BUSINESS-RULES and not blocking the build: statuses beyond squad and shortlist,
-and extra fields (nationality, star ratings).
+Still open in BUSINESS-RULES and not blocking the build: whether the calculation approach
+changes after experimenting, and extra fields (nationality, star ratings).
 
 **Not verified while drafting** (to check during the build):
 - The JDK version current firebase-tools needs.

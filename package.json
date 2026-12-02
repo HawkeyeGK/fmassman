@@ -1,0 +1,21 @@
+{
+  "name": "fmassman",
+  "private": true,
+  "description": "FMAssman: Firebase config, security rules and their tests. The app is in web/.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "npm run typecheck --prefix web && node web/node_modules/typescript/bin/tsc -p tests/rules/tsconfig.json",
+    "build": "npm run build --prefix web",
+    "test": "npm run test --prefix web && npm run test:rules",
+    "test:rules": "node scripts/with-jdk.mjs firebase emulators:exec --only firestore --project demo-fmassman \"vitest run --config tests/rules/vitest.config.ts\"",
+    "emulators": "node scripts/emulators.mjs",
+    "dev": "npm run dev --prefix web"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "@types/node": "24.19.4",
+    "firebase": "13.4.0",
+    "firebase-tools": "15.37.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,41 @@
+rules_version = '2';
+
+// Only the owner's Google account can read or write anything (docs/BUSINESS-RULES.md section 1).
+// The owner's address is written here on purpose and is public (owner decision D2,
+// docs/FM27-DESIGN.md section 3). Any change to this file is a security change and needs
+// matching tests in tests/rules/.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'jasonrnash@gmail.com';
+    }
+
+    // Light validation so a bug cannot store a player with an unknown status.
+    function validPlayer() {
+      return request.resource.data.status in ['roster', 'released', 'scouted', 'scoutedCuts'];
+    }
+
+    match /saves/{saveId} {
+      allow read, write: if isOwner();
+
+      match /players/{uniqueId} {
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner() && validPlayer();
+      }
+
+      // The other collections a save has (docs/FM27-DESIGN.md section 2). Any other name is denied.
+      match /{collection}/{docId} {
+        allow read, write: if isOwner()
+          && collection in ['attributeHistory', 'tags', 'imports', 'boards'];
+      }
+    }
+
+    match /config/roles {
+      allow read, write: if isOwner();
+    }
+
+    // Anything not listed above is denied to every browser.
+  }
+}

@@ -1,20 +1,22 @@
-import { useState } from 'react';
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
+import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { signInWithGoogle, signOutOfApp, useSession } from './auth/useSession';
+import { StoreProvider, useAppState } from './data/StoreProvider';
 import { Placeholder } from './pages/Placeholder';
+import { SavesPage } from './pages/saves/SavesPage';
 
 // The pages agreed in docs/FM27-DESIGN.md section 1. Each is built in its own feature PR
-// (cutover step 7); until then it shows a placeholder.
+// (cutover step 7); until then it shows a placeholder. Saves is reached from the current save's
+// name in the header rather than the nav, because the owner switches saves rarely.
 const PAGES = [
   { path: '/', label: 'Roster' },
   { path: '/matrix', label: 'Role Matrix' },
   { path: '/role-pairs', label: 'Role Pairs' },
   { path: '/boards', label: 'Boards' },
   { path: '/import', label: 'Import' },
-  { path: '/saves', label: 'Saves' },
   { path: '/tags', label: 'Tags' },
   { path: '/tag-assignments', label: 'Player Tags' },
-  { path: '/roles', label: 'Roles' },
+  { path: '/roles', label: 'Roles', shared: true }, // roles are shared by every save
 ] as const;
 
 function SignIn() {
@@ -51,31 +53,86 @@ export function App() {
       );
     case 'owner':
       return (
-        <div className="shell">
-          <header>
-            <span className="brand">FMAssman</span>
-            <nav>
-              {PAGES.map((p) => (
-                <NavLink key={p.path} to={p.path} end className="pill">
-                  {p.label}
-                </NavLink>
-              ))}
-            </nav>
-            <button type="button" className="pill" onClick={() => void signOutOfApp()}>
-              Sign out
-            </button>
-          </header>
-          <main>
-            <Routes>
-              {PAGES.map((p) => (
-                <Route key={p.path} path={p.path} element={<Placeholder title={p.label} />} />
-              ))}
-              <Route path="/boards/:boardId" element={<Placeholder title="Boards" />} />
-              <Route path="/player/:uniqueId" element={<Placeholder title="Player Details" />} />
-              <Route path="*" element={<Placeholder title="Not found" />} />
-            </Routes>
-          </main>
-        </div>
+        <StoreProvider>
+          <Shell />
+        </StoreProvider>
       );
   }
+}
+
+/** The current save's name, linking to the Saves page. */
+function CurrentSave() {
+  const { saves, currentSaveId, status } = useAppState();
+  const name = saves?.find((s) => s.id === currentSaveId)?.name;
+  const loading = saves === null && status !== 'error';
+  const label = loading ? 'loading' : (name ?? 'No save');
+  // The visible text is the save's name; the label also says where the link goes.
+  return (
+    <NavLink to="/saves" className="current-save" title="Saves" aria-label={`Saves: ${label}`}>
+      {loading ? '…' : (name ?? 'No save')} ›
+    </NavLink>
+  );
+}
+
+/** Pages that show a save's data need one; without a current save they open the Saves page. */
+function NeedsSave({ children }: { children: ReactNode }) {
+  const { saves, currentSaveId, status, error } = useAppState();
+  if (status === 'error') return <p role="alert">Could not load data: {error} Reload the page to try again.</p>;
+  if (saves === null) return <p className="muted">Loading…</p>;
+  if (currentSaveId === null) return <Navigate to="/saves" replace />;
+  return children;
+}
+
+function Shell() {
+  return (
+    <div className="shell">
+      <header>
+        <span className="brand">FMAssman</span>
+        <CurrentSave />
+        <nav>
+          {PAGES.map((p) => (
+            <NavLink key={p.path} to={p.path} end className="pill">
+              {p.label}
+            </NavLink>
+          ))}
+        </nav>
+        <button type="button" className="pill" onClick={() => void signOutOfApp()}>
+          Sign out
+        </button>
+      </header>
+      <main>
+        <Routes>
+          {PAGES.map((p) => (
+            <Route
+              key={p.path}
+              path={p.path}
+              element={
+                'shared' in p ? (
+                  <Placeholder title={p.label} />
+                ) : (
+                  <NeedsSave>
+                    <Placeholder title={p.label} />
+                  </NeedsSave>
+                )
+              }
+            />
+          ))}
+          <Route path="/saves" element={<SavesPage />} />
+          <Route path="/boards/:boardId" element={
+              <NeedsSave>
+                <Placeholder title="Boards" />
+              </NeedsSave>
+            }
+          />
+          <Route path="/player/:uniqueId" element={
+              <NeedsSave>
+                <Placeholder title="Player Details" />
+              </NeedsSave>
+            }
+          />
+          <Route path="*" element={<Placeholder title="Not found" />} />
+        </Routes>
+      </main>
+    </div>
+  );
 }

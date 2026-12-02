@@ -1,0 +1,59 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { loadPlayers, writePlayer } from './players';
+import { createSave } from './saves';
+import { clearFirestore, signInAs, signOutTestUser } from './testing/emulator';
+import { testPlayer } from './testing/fixtures';
+
+// Runs against the Auth and Firestore emulators, through the real firestore.rules.
+
+let saveId: string;
+
+beforeEach(async () => {
+  await clearFirestore();
+  await signInAs();
+  saveId = (await createSave('Test save')).id;
+});
+
+afterAll(async () => {
+  await signOutTestUser();
+});
+
+describe('players', () => {
+  it('writePlayer_StoresPlayerWithServerUpdatedAt', async () => {
+    const stored = await writePlayer(saveId, testPlayer('101'));
+    expect(stored.uniqueId).toBe('101');
+    expect(stored.attrs.Pace).toEqual({ lo: 13, hi: 18 });
+    expect(typeof stored.updatedAt.toMillis()).toBe('number');
+  });
+
+  it('writePlayer_ReplacesTheWholePlayer', async () => {
+    await writePlayer(saveId, testPlayer('101', { personality: 'Driven' }));
+    const { personality: _dropped, ...withoutPersonality } = testPlayer('101', { status: 'released' });
+    await writePlayer(saveId, withoutPersonality);
+
+    const [player] = await loadPlayers(saveId);
+    expect(player?.status).toBe('released');
+    expect(player?.personality).toBeUndefined();
+  });
+
+  it('writePlayer_Throws_WhenAttributesInvalid', async () => {
+    const bad = testPlayer('101', { attrs: { ...testPlayer('101').attrs, Pace: 25 } });
+    await expect(writePlayer(saveId, bad)).rejects.toThrow('Player 101 was not saved: Pace must be a whole number from 1 to 20.');
+    expect(await loadPlayers(saveId)).toEqual([]);
+  });
+
+  it('loadPlayers_ReturnsOnlyThatSavesPlayers', async () => {
+    const otherSaveId = (await createSave('Other save')).id;
+    await writePlayer(saveId, testPlayer('101'));
+    await writePlayer(saveId, testPlayer('102'));
+    await writePlayer(otherSaveId, testPlayer('101', { name: 'Someone else' }));
+
+    const players = await loadPlayers(saveId);
+    expect(players.map((p) => p.uniqueId).sort()).toEqual(['101', '102']);
+    expect(players.find((p) => p.uniqueId === '101')?.name).toBe('Player 101');
+  });
+
+  it('loadPlayers_ReturnsEmpty_WhenSaveHasNoPlayers', async () => {
+    expect(await loadPlayers(saveId)).toEqual([]);
+  });
+});

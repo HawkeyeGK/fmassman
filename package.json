@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "npm run typecheck --prefix web && node web/node_modules/typescript/bin/tsc -p tests/rules/tsconfig.json",
     "build": "npm run build --prefix web",
-    "test": "npm run test --prefix web && npm run test:rules",
+    "test": "npm run test:web && npm run test:rules",
+    "test:web": "node scripts/with-jdk.mjs firebase emulators:exec --only auth,firestore --project demo-fmassman \"npm run test --prefix web\"",
     "test:rules": "node scripts/with-jdk.mjs firebase emulators:exec --only firestore --project demo-fmassman \"vitest run --config tests/rules/vitest.config.ts\"",
     "emulators": "node scripts/emulators.mjs",
     "dev": "npm run dev --prefix web"

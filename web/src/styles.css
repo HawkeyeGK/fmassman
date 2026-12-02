@@ -33,6 +33,7 @@ h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
   cursor: pointer;
 }
 .pill:hover { border-color: var(--accent); }
+.pill:disabled { opacity: 0.5; cursor: default; border-color: var(--border); }
 .pill.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
 .centered {
@@ -53,5 +54,7 @@ h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
   background: var(--surface);
 }
 .shell .brand { font-weight: 700; }
+.shell .current-save { color: var(--muted); text-decoration: none; white-space: nowrap; }
+.shell .current-save:hover, .shell .current-save.active { color: var(--text); }
 .shell nav { display: flex; flex-wrap: wrap; gap: 0.5rem; flex: 1; }
 .shell main { padding: 1rem; }

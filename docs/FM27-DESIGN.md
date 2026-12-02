@@ -386,8 +386,9 @@ The goal is proof that the TypeScript gives the same numbers as the .NET code.
 1. **Golden fixtures from FM26.** On a branch of the current .NET code, add a test that runs
    `PlayerAnalyzer` over a handful of hand-made players (all 20s, all 10s, a mixed outfield
    player, a goalkeeper) with the real `roles.json`, and writes the results to
-   `web/src/calc/__fixtures__/fm26-golden.json`. This adds a test only and changes no .NET
-   behavior. It goes through the normal PR, and is merged before the `fm26-final` tag.
+   `web/src/calc/__fixtures__/fm26-golden.json`. The branch is cut from the `fm26-final` tag
+   and never merged, so the Azure site is not redeployed; the fixture file goes into the web app
+   PR (section 10, cutover steps 3 and 5).
 2. **Port the existing tests.** The 30 calculation tests in `RoleFitTests`, `PlayerAnalyzerTests`
    and `ScoutingConstantsTests` are rewritten in Vitest with the same names. FM26-only tests are
    dropped: missing attribute = 0, goalkeeper by attribute group, the separate goalkeeper First
@@ -592,27 +593,38 @@ Each ecosystem's minor and patch updates are grouped into one PR. Major versions
 handled in the yearly upgrade session, so breaking upgrades are never mixed into the monthly PR.
 CI gates every update.
 
-**Cutover order** (matches CLAUDE.md, cloud move):
-1. Golden fixtures PR on the .NET code (section 5), merged. CLAUDE.md already describes the npm
-   setup, so this one PR builds and tests with `dotnet build fmassman.sln` and
-   `dotnet test fmassman.Tests/fmassman.Tests.csproj`, and the review agents still run in their
-   .NET form.
-2. Tag `fm26-final` on main.
-3. GCP project setup by the owner, or by Claude with approval for each command: Firebase
+**Cutover order** (matches CLAUDE.md, cloud move; reordered by the owner 2026-12-01 so the
+Azure site is never redeployed). The Azure workflow runs on every push to main and on every pull
+request to main, so the first change to reach main removes it.
+1. Tag `fm26-final` on the commit the Azure site serves (origin/main, `988dc65` on 2026-12-01).
+   Pushing a tag does not run the Azure workflow, which only watches the main branch.
+2. A PR from `fm27-design` (the design and document commits, already pushed) with one more
+   commit that deletes `.github/workflows/azure-static-webapp.yml`. GitHub reads workflows from
+   the commit it is running for, so neither the PR nor its merge should start the Azure job.
+   Before merging, look at the PR's checks: there should be none, because the repo has no other
+   workflow. If an Azure job appears, stop. This PR is the one exception to "every check passed"
+   in CLAUDE.md, because there is nothing to check yet. From this merge until step 6, nothing
+   deploys from main.
+3. Golden fixtures (section 5) on a branch `fm26-golden` cut from the tag. Build and test with
+   `dotnet build fmassman.sln` and `dotnet test fmassman.Tests/fmassman.Tests.csproj`. The
+   branch is pushed for the record and never merged; the fixture file is copied into the step 5
+   PR.
+4. GCP project setup by the owner, or by Claude with approval for each command: Firebase
    project, Firestore in us-central1 with PITR on, Google sign-in, the budget (section 11), and
    Workload Identity Federation.
-4. Before that PR: the owner updates the five agents in `.claude/agents/` (build-validator,
+5. Before that PR: the owner updates the five agents in `.claude/agents/` (build-validator,
    code-review, qa-agent, security-data-review, deployment-validator) from .NET and Azure to the
    FM27 stack. Claude drafts them in `.claude/agents-draft/`; the owner copies them in. Then a
-   PR that adds the web app, emulator setup and CI.
-5. A PR that adds the deploy workflow and removes the Azure workflow. From then on, main deploys
-   to GCP, and the Azure site keeps serving its last build. Remind the owner, before this PR,
-   to update the guard hook for GCP: `firebase deploy` asks first,
-   `firebase firestore:delete` and other destructive Firebase commands are refused, and the
-   `func start` and `az` rules can go once Azure is retired. Claude drafts the change in
-   `.claude/hooks-draft/`, and the Blocks paragraph in CLAUDE.md changes with it.
-6. Feature PRs (import, pages, Squad Boards).
-7. The DNS move at Porkbun when FM27 is complete. Removing the .NET code comes after that.
+   PR that adds the web app, emulator setup, CI and the golden fixture file. It is the first PR
+   with checks.
+6. A PR that adds the deploy workflow. From then on, main deploys to GCP, and the Azure site
+   keeps serving its last build. Remind the owner, before this PR, to update the guard hook for
+   GCP: `firebase deploy` asks first, `firebase firestore:delete` and other destructive Firebase
+   commands are refused, and the `func start` and `az` rules can go once Azure is retired.
+   Claude drafts the change in `.claude/hooks-draft/`, and the Blocks paragraph in CLAUDE.md
+   changes with it.
+7. Feature PRs (import, pages, Squad Boards).
+8. The DNS move at Porkbun when FM27 is complete. Removing the .NET code comes after that.
 
 ## 11. Secrets, logging and cost alerts
 
@@ -713,7 +725,7 @@ this design. Closing them is the owner's call.
 
 Done. The owner made the CLAUDE.md edits (commits 4963f6e and 1070bc3). The BUSINESS-RULES and
 INFRASTRUCTURE edits were approved one at a time and committed on 2026-12-01 (fa6f3f7). The
-agents in `.claude/agents/` and the guard hook change at cutover steps 4 and 5 (section 10).
+agents in `.claude/agents/` and the guard hook change at cutover steps 5 and 6 (section 10).
 
 ## 14. Other decisions (decided by the owner 2026-11-29)
 

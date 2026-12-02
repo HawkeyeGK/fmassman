@@ -65,8 +65,10 @@ function CurrentSave() {
   const { saves, currentSaveId, status } = useAppState();
   const name = saves?.find((s) => s.id === currentSaveId)?.name;
   const loading = saves === null && status !== 'error';
+  const label = loading ? 'loading' : (name ?? 'No save');
+  // The visible text is the save's name; the label also says where the link goes.
   return (
-    <NavLink to="/saves" className="current-save" title="Saves">
+    <NavLink to="/saves" className="current-save" title="Saves" aria-label={`Saves: ${label}`}>
       {loading ? '…' : (name ?? 'No save')} ›
     </NavLink>
   );

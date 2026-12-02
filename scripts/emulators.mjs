@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs';
 mkdirSync('emulator-data', { recursive: true });
 
 const child = spawn(
-  'node scripts/with-jdk.mjs firebase emulators:start --project demo-fmassman --import=./emulator-data --export-on-exit',
+  'node scripts/with-jdk.mjs firebase emulators:start --only auth,firestore --project demo-fmassman --import=./emulator-data --export-on-exit',
   { stdio: 'inherit', shell: true },
 );
 child.on('exit', (code, signal) => process.exit(signal ? 1 : (code ?? 1)));

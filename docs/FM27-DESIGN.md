@@ -610,14 +610,17 @@ request to main, so the first change to reach main removes it.
    branch is pushed for the record and never merged; the fixture file is copied into the step 5
    PR.
 4. GCP project setup by the owner, or by Claude with approval for each command: Firebase
-   project, Firestore in us-central1 with PITR on, Google sign-in, the budget (section 11), and
-   Workload Identity Federation.
+   project, Firestore in us-central1 with PITR on, Google sign-in, and the budget (section 11).
+   Done 2026-12-01 (docs/INFRASTRUCTURE.md). Workload Identity Federation moved to step 6 (owner,
+   2026-12-01), so its roles are proven by a real deploy.
 5. Before that PR: the owner updates the five agents in `.claude/agents/` (build-validator,
    code-review, qa-agent, security-data-review, deployment-validator) from .NET and Azure to the
    FM27 stack. Claude drafts them in `.claude/agents-draft/`; the owner copies them in. Then a
    PR that adds the web app, emulator setup, CI and the golden fixture file. It is the first PR
    with checks.
-6. A PR that adds the deploy workflow. From then on, main deploys to GCP, and the Azure site
+6. First, set up Workload Identity Federation (the deploy service account, pool, provider and
+   binding) and prove its roles with the first deploy; record the roles and commands in
+   docs/INFRASTRUCTURE.md. Then a PR that adds the deploy workflow. From then on, main deploys to GCP, and the Azure site
    keeps serving its last build. Remind the owner, before this PR, to update the guard hook for
    GCP: `firebase deploy` asks first, `firebase firestore:delete` and other destructive Firebase
    commands are refused, and the `func start` and `az` rules can go once Azure is retired.

@@ -4,8 +4,8 @@ Facts about where FMAssman runs. No secrets, keys or setting values belong here,
 Each fact sits under the cloud it belongs to. Last checked 2026-11-29 with read-only `az`
 commands. "Unverified" means it could not be checked from the repo or a read-only command.
 
-Status: **Azure is live. Google Cloud is designed and not set up.** Every GCP choice is decided
-(docs/FM27-DESIGN.md); only the project id is chosen at setup.
+Status: **Azure is live. Google Cloud is partly set up** (project, Firestore, sign-in and budget,
+2026-12-01). Hosting and the deploy identity come at cutover steps 5 and 6 (docs/FM27-DESIGN.md).
 
 ## Azure (live)
 
@@ -61,11 +61,22 @@ fmassman.Api/local.settings.json, which is git-ignored.
   restore. For a bulk or destructive change, take an export first (/data-change).
 - Blob soft delete: unverified.
 
-## Google Cloud (planned)
+## Google Cloud (being set up)
 
-Nothing exists yet. Fill this in as resources are created: project id and region, hosting,
-database, sign-in, deploy workflow (Workload Identity Federation roles and commands), budget,
-backups and point-in-time recovery.
+Created 2026-12-01. Hosting and the deploy identity (Workload Identity Federation) are added
+at cutover steps 5 and 6.
+
+### Resources
+| Resource | Name | Notes |
+|---|---|---|
+| Project | fmassman (number 771601982699) | No organization. Billing account "Personal Dev", so the Firebase Blaze plan; free-tier limits still apply. Firebase added in the console; Google Analytics off. |
+| Firestore | (default) | Native mode, us-central1. Point-in-time recovery on, 7 days. Delete protection on. |
+| Authentication | Firebase Authentication | Google provider on, set in the console. Public-facing name "FMAssman"; support email is the owner's. No allowlisted external client IDs; default Web SDK configuration. |
+| Budget | fmassman monthly | $10 a month on Personal Dev, filtered to this project. Emails the billing admins at 50%, 90% and 100% of actual spend and 100% of forecast. |
+| Billing kill switch | project billing-guard-7k3q9 (owner's) | Disconnects the Personal Dev billing account once $100 is billed, which covers fmassman too. What fmassman keeps running after that is unverified. |
+
+APIs turned on by hand: Firestore (`firestore.googleapis.com`) and Billing Budgets
+(`billingbudgets.googleapis.com`). Firebase turned on its own APIs when it was added.
 
 ### Decided (owner, 2026-11-29 and 2026-11-30)
 - Cost: stay inside the GCP free tier. The owner's $10 per month of developer credits covers only
@@ -117,8 +128,6 @@ backups and point-in-time recovery.
   90% and 100% of actual spend and at 100% of forecast. A budget alerts and does not cap spending.
   The only paid items are Firestore use beyond the free tier and PITR storage.
 
-### Still open (ask the owner before choosing)
-- Project id: `fmassman` if it is free, otherwise `fmassman-app`. Chosen at setup.
 
 ## Reading the logs
 

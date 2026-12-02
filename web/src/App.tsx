@@ -3,6 +3,7 @@ import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { signInWithGoogle, signOutOfApp, useSession } from './auth/useSession';
 import { StoreProvider, useAppState } from './data/StoreProvider';
 import { Placeholder } from './pages/Placeholder';
+import { RolesPage } from './pages/roles/RolesPage';
 import { SavesPage } from './pages/saves/SavesPage';
 
 // The pages agreed in docs/FM27-DESIGN.md section 1. Each is built in its own feature PR
@@ -18,6 +19,11 @@ const PAGES = [
   { path: '/tag-assignments', label: 'Player Tags' },
   { path: '/roles', label: 'Roles', shared: true }, // roles are shared by every save
 ] as const;
+
+// The nav pages built so far; the others show a placeholder.
+const BUILT: Partial<Record<(typeof PAGES)[number]['path'], () => ReactNode>> = {
+  '/roles': RolesPage,
+};
 
 function SignIn() {
   const [error, setError] = useState<string | null>(null);
@@ -102,21 +108,11 @@ function Shell() {
       </header>
       <main>
         <Routes>
-          {PAGES.map((p) => (
-            <Route
-              key={p.path}
-              path={p.path}
-              element={
-                'shared' in p ? (
-                  <Placeholder title={p.label} />
-                ) : (
-                  <NeedsSave>
-                    <Placeholder title={p.label} />
-                  </NeedsSave>
-                )
-              }
-            />
-          ))}
+          {PAGES.map((p) => {
+            const Page = BUILT[p.path];
+            const page = Page ? <Page /> : <Placeholder title={p.label} />;
+            return <Route key={p.path} path={p.path} element={'shared' in p ? page : <NeedsSave>{page}</NeedsSave>} />;
+          })}
           <Route path="/saves" element={<SavesPage />} />
           <Route path="/boards/:boardId" element={
               <NeedsSave>

@@ -1,5 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 import type { Attr, AttrKey } from '../calc/attrs';
+import type { Phase } from '../calc/roleFit';
 
 // Types for the stored documents (docs/FM27-DESIGN.md section 2). Attr itself lives in calc,
 // which uses it without Firebase; it is re-exported here so data code has one place to look.
@@ -62,6 +63,22 @@ export interface Tag {
   isDefault: boolean;
   isArchived: boolean;
   order: number;
+}
+
+/** One role as stored in config/roles. Weights are whole numbers from 1 to 10 (BUSINESS-RULES section 4). */
+export interface StoredRole {
+  id: string;
+  name: string;
+  category: string;
+  phase: Phase;
+  preferred: boolean; // shown by the "My roles" toggle; kept by Reset
+  weights: Partial<Record<AttrKey, number>>;
+}
+
+/** config/roles: every role in one document, shared by every save. */
+export interface RolesConfig {
+  roles: StoredRole[];
+  updatedAt: Timestamp;
 }
 
 export interface ImportRecord {

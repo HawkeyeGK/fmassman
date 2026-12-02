@@ -35,7 +35,7 @@ The step 1 inventory was agreed with the owner on 2026-11-29: every recommendati
 | Saves | `/saves` | new | Create, rename and switch saves. Reached from the current save's name in the header, not the nav, because saves change rarely (owner, 2026-12-02). |
 | Tags | `/tags` | Tags | Tags of the current save. Default, Archived and order. An archived tag stays on its players but is not offered when tagging, filtering or importing. The Rostered switch is removed, because status replaces it (owner, 2026-12-01). |
 | Player Tags | `/tag-assignments` | Player Tags | Players × tag checkboxes, plus the position group override. |
-| Roles | `/roles` | Roles | As today, plus a Preferred tick on each role (owner, 2026-12-01). Reset loads the baseline `roles.json` that ships with the app and keeps the ticks of roles still in it. |
+| Roles | `/roles` | Roles | As today, plus a Preferred tick on each role (owner, 2026-12-01). An In / Out of possession / Goalkeepers switch, the role list (Preferred tick on each) beside a weights editor, and every change saved at once. Reset asks first, loads the baseline `roles.json` that ships with the app, and keeps the ticks of roles still in it. If the stored roles fail the check, the page offers Reset to repair them, keeping the ticks it can still read (owner, 2026-12-02). |
 | Boards | `/boards`, `/boards/:boardId` | Miro, Miro Callback | Replaced by Squad Boards built into the app (section 12). No Miro connection. |
 
 Dropped: Positions (positions come from the export; groups are fixed in code), Tactics and
@@ -125,7 +125,7 @@ interface Tag { name: string; isDefault: boolean; isArchived: boolean; order: nu
 interface RolesConfig {           // config/roles
   roles: { id: string; name: string; category: string; phase: 'InPossession' | 'OutPossession';
            preferred: boolean;    // shown by the "My roles" toggle; kept by Reset
-           weights: Record<AttrKey, number> }[];
+           weights: Partial<Record<AttrKey, number>> }[];   // whole numbers 1-10, at least one (BUSINESS-RULES section 4)
   updatedAt: Timestamp;
 }
 
@@ -151,6 +151,10 @@ Notes:
   browser from the player's `attrs` and the roles, so editing a role never leaves stale scores.
   This is cheap: about 250 players × 88 roles.
 - Total attributes (the roster's TA) is computed, not stored. See D9.
+- `config/roles` is not written until the owner first changes a role; until then the app uses
+  the baseline (owner, 2026-12-02). Every change rewrites the whole document after the check in
+  `web/src/data/roleConfig.ts`; the rules do not check roles. The last write wins if two tabs
+  edit roles at once, which is accepted for one user (owner, 2026-12-02).
 - Cosmos-specific rules in CLAUDE.md (partition keys, `[JsonProperty("id")]`) do not apply to
   Firestore. Section 11 lists the CLAUDE.md edits this implies.
 

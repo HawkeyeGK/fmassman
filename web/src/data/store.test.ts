@@ -1,5 +1,8 @@
+import { doc, setDoc } from 'firebase/firestore';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { firebase } from './firebase';
 import { writePlayer } from './players';
+import { baselineRoles, setPreferred, setWeight } from './roleConfig';
 import { createSave } from './saves';
 import { CURRENT_SAVE_KEY, createAppStore } from './store';
 import { clearFirestore, memoryStorage, signInAs, signOutTestUser } from './testing/emulator';
@@ -170,5 +173,129 @@ describe('store', () => {
     unsubscribe();
     await store.createSave('Quiet');
     expect(calls).toBe(afterStart);
+  });
+});
+
+describe('store roles', () => {
+  it('start_LoadsBaselineRoles_WhenNothingStored', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+
+    expect(store.getState().rolesStatus).toBe('ready');
+    expect(store.getState().roles).toEqual(baselineRoles());
+  });
+
+  it('start_ReportsRolesError_WhenAccessRefused', async () => {
+    await signInAs('someone.else@example.com');
+    const store = createAppStore(memoryStorage());
+    await store.start();
+
+    expect(store.getState().rolesStatus).toBe('error');
+    expect(store.getState().rolesError).not.toBeNull();
+    expect(store.getState().roles).toBeNull();
+  });
+
+  it('changeRoles_WritesAndUpdatesTheStore', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    const id = baselineRoles()[0]!.id;
+
+    await store.changeRoles((roles) => setPreferred(roles, id, true));
+    expect(store.getState().roles?.find((r) => r.id === id)?.preferred).toBe(true);
+
+    const fresh = createAppStore(memoryStorage());
+    await fresh.start();
+    expect(fresh.getState().roles?.find((r) => r.id === id)?.preferred).toBe(true);
+  });
+
+  it('changeRoles_KeepsEveryChange_WhenMadeQuickly', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    const [a, b] = baselineRoles();
+
+    await Promise.all([
+      store.changeRoles((roles) => setPreferred(roles, a!.id, true)),
+      store.changeRoles((roles) => setWeight(roles, b!.id, 'Pace', 9)),
+    ]);
+    const fresh = createAppStore(memoryStorage());
+    await fresh.start();
+    const stored = fresh.getState().roles!;
+    expect(stored.find((r) => r.id === a!.id)?.preferred).toBe(true);
+    expect(stored.find((r) => r.id === b!.id)?.weights.Pace).toBe(9);
+  });
+
+  it('changeRoles_RejectsAndKeepsRoles_WhenChangeInvalid', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    const before = store.getState().roles;
+    const id = baselineRoles()[0]!.id;
+
+    await expect(store.changeRoles((roles) => setWeight(roles, id, 'Pace', 0))).rejects.toThrow('Roles were not saved');
+    expect(store.getState().roles).toBe(before);
+    // A later valid change still goes through.
+    await store.changeRoles((roles) => setWeight(roles, id, 'Pace', 4));
+    expect(store.getState().roles?.find((r) => r.id === id)?.weights.Pace).toBe(4);
+  });
+
+  it('changeRoles_Throws_WhenRolesNotLoaded', async () => {
+    const store = createAppStore(memoryStorage());
+    await expect(store.changeRoles((roles) => [...roles])).rejects.toThrow('The roles have not loaded yet.');
+  });
+
+  it('start_MarksRolesInvalid_WhenStoredRolesInvalid', async () => {
+    await setDoc(doc(firebase().db, 'config', 'roles'), { roles: 'not a list' });
+    const store = createAppStore(memoryStorage());
+    await store.start();
+
+    expect(store.getState().rolesStatus).toBe('error');
+    expect(store.getState().rolesInvalid).toBe(true);
+  });
+
+  it('start_LeavesRolesInvalidFalse_WhenAccessRefused', async () => {
+    await signInAs('someone.else@example.com');
+    const store = createAppStore(memoryStorage());
+    await store.start();
+
+    expect(store.getState().rolesStatus).toBe('error');
+    expect(store.getState().rolesInvalid).toBe(false);
+  });
+
+  it('resetRoles_RepairsInvalidStoredRolesKeepingReadableTicks', async () => {
+    const id = baselineRoles()[0]!.id;
+    await setDoc(doc(firebase().db, 'config', 'roles'), {
+      roles: [{ id, preferred: true, weights: 'broken' }, { id: 'gone', preferred: true }],
+    });
+    const store = createAppStore(memoryStorage());
+    await store.start();
+
+    await store.resetRoles();
+    const state = store.getState();
+    expect(state.rolesStatus).toBe('ready');
+    expect(state.rolesInvalid).toBe(false);
+    expect(state.rolesError).toBeNull();
+    expect(state.roles?.filter((r) => r.preferred).map((r) => r.id)).toEqual([id]);
+
+    const fresh = createAppStore(memoryStorage());
+    await fresh.start();
+    expect(fresh.getState().roles).toEqual(state.roles);
+  });
+
+  it('resetRoles_Throws_WhenRolesFailedToLoadButAreValid', async () => {
+    await signInAs('someone.else@example.com');
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    await expect(store.resetRoles()).rejects.toThrow('The roles have not loaded yet.');
+  });
+
+  it('resetRoles_RestoresBaselineAndKeepsPreferred', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    const id = baselineRoles()[0]!.id;
+    await store.changeRoles((roles) => setWeight(setPreferred(roles, id, true), id, 'Pace', 10));
+
+    await store.resetRoles();
+    const after = store.getState().roles!.find((r) => r.id === id)!;
+    expect(after.preferred).toBe(true);
+    expect(after.weights).toEqual(baselineRoles()[0]!.weights);
   });
 });

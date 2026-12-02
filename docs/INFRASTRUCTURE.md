@@ -1,0 +1,136 @@
+# Infrastructure
+
+Facts about where FMAssman runs. No secrets, keys or setting values belong here, only names.
+Each fact sits under the cloud it belongs to. Last checked 2026-11-29 with read-only `az`
+commands. "Unverified" means it could not be checked from the repo or a read-only command.
+
+Status: **Azure is live. Google Cloud is designed and not set up.** Every GCP choice is decided
+(docs/FM27-DESIGN.md); only the project id is chosen at setup.
+
+## Azure (live)
+
+### Resources
+| Resource | Name | Notes |
+|---|---|---|
+| Resource group | fmassman-rg | Central US |
+| Static Web App | fmassman-swa | Central US, Free tier; hosts the Blazor client and the Functions API. Default host: gray-tree-0eaf1f610.4.azurestaticapps.net |
+| Cosmos DB account | fmassman-db-serverless | Central US, NoSQL API, serverless; database FMAMDB. Containers and partition keys: ARCHITECTURAL_CONTEXT.md section 2 |
+| Storage account | fmassmanstorage | Central US; blob containers `raw-uploads` (screenshots) and `azure-webjobs-hosts` |
+| Application Insights | none found in fmassman-rg | The Api registers the SDK; where telemetry goes is unverified (issue #79) |
+
+### Custom domains
+- fmassman.com and www.fmassman.com are custom domains on the Static Web App, both Ready.
+- Registrar and DNS: Porkbun (owner, 2026-11-29). DNS records: unverified.
+
+### Deploys
+- The Azure site keeps serving its last deployment, which should be `988dc65` (tag
+  `fm26-final`); unverified, because GitHub shows no Actions run history for the repo.
+- Nothing deploys to Azure any more. The workflow "Azure Static Web Apps CI/CD"
+  (.github/workflows/azure-static-webapp.yml) was deleted on 2026-12-01 (cutover step 2,
+  docs/FM27-DESIGN.md). It had deployed every push to main and built a preview for each pull
+  request to main.
+- The repository secret AZURE_STATIC_WEB_APPS_API_TOKEN_GRAY_TREE_0EAF1F610 (name only) is no
+  longer used. Removing it is the owner's call when Azure is retired.
+- Build inputs of that deployment: app_location fmassman.Client, api_location fmassman.Api,
+  output_location wwwroot.
+- No preview environments should remain. To check: `az staticwebapp environment list --name
+  fmassman-swa --resource-group fmassman-rg`, where any row other than `default` is a preview.
+
+### Sign-in
+- Static Web Apps built-in authentication with the Entra ID (AAD) provider (`/login` rewrites to
+  `/.auth/login/aad`). The owner has the `admin` role; how the role is assigned (invitation or
+  role management in the portal) is unverified.
+
+### App settings (names only)
+Read by the code:
+| Name | Used for |
+|---|---|
+| CosmosDb | Cosmos connection string |
+| BlobStorage | Storage connection string |
+| CosmosSettings:* | Optional overrides for database and container names (defaults in `CosmosSettings`) |
+| OpenAiKey | OpenAI API key for screenshot reading |
+| MiroClientId, MiroClientSecret, MiroRedirectUrl | Miro OAuth |
+| MiroBoardId | The Miro board players are pushed to |
+
+Which of these are set in Azure is unverified. Locally they come from
+fmassman.Api/local.settings.json, which is git-ignored.
+
+### Backups
+- Cosmos backup policy: Periodic, every 240 minutes, kept 8 hours (read 2026-11-29). A restore
+  needs an Azure support request and only reaches back 8 hours. There is no point-in-time
+  restore. For a bulk or destructive change, take an export first (/data-change).
+- Blob soft delete: unverified.
+
+## Google Cloud (planned)
+
+Nothing exists yet. Fill this in as resources are created: project id and region, hosting,
+database, sign-in, deploy workflow (Workload Identity Federation roles and commands), budget,
+backups and point-in-time recovery.
+
+### Decided (owner, 2026-11-29 and 2026-11-30)
+- Cost: stay inside the GCP free tier. The owner's $10 per month of developer credits covers only
+  what is needed and not free.
+- Region: us-central1 for everything regional. Several free tiers (for example Cloud Storage)
+  cover only us-central1, us-east1 and us-west1.
+- Client hosting: Firebase Hosting (free tier includes the custom domain and SSL). The client is
+  a static build; the browser reads and writes Firestore directly, so there is no API tier for
+  app data.
+- Database: Firestore in Native mode, the project's `(default)` database (the only one the free
+  tier covers). Access is limited to the owner's account by Firestore security rules. It starts
+  with no data migrated from Cosmos DB (docs/BUSINESS-RULES.md section 2).
+- Sign-in: Firebase Authentication with Google sign-in.
+- Server code: none. The site is a static build on Firebase Hosting and the browser talks to
+  Firestore directly. No Cloud Run and no Secret Manager. Adding server code is an architecture
+  decision for the owner.
+- Environments: production only, with no second GCP project and no PR previews (a Firebase
+  Hosting preview channel would share the production database). Tests, security-rules tests and
+  local browser testing run against the Firebase Emulator Suite on the developer machine and in
+  CI. Deployed configuration is first checked in production.
+- Local emulators run directly on the developer machine, not in a container: a portable JDK in a
+  folder the project points at, and the Firebase CLI as a project dependency rather than a global
+  install. Emulator downloads are cached in the user profile.
+- Backups: Firestore point-in-time recovery (PITR), which keeps 7 days of history to the minute.
+  It has no free tier and costs cents a month at this data size, paid from the credits. A
+  restore goes into a new database and is copied back under /data-change. Raw CSV exports are
+  not kept for rebuilding data. Before a bulk or destructive change, take a Firestore export to
+  Cloud Storage as well.
+- Branching: no long-running branch. The last .NET version on main is tagged, and main is then
+  reconfigured to deploy to GCP. The Azure site keeps serving its last deployment as a reference
+  until it is retired; the tag is the way back if Azure is ever needed again.
+- Domain: fmassman.com moves to Firebase Hosting by a DNS change at Porkbun once the new version
+  is complete. Then the Azure project is retired.
+- Deploy: GitHub Actions. ci.yml runs on every pull request and push to main (typecheck, Vitest,
+  build, security-rules tests in the emulator). deploy.yml runs on push to main after CI passes
+  and runs `firebase deploy --only hosting,firestore:rules,firestore:indexes`. GitHub signs in to
+  Google Cloud with Workload Identity Federation, trusted only for HawkeyeGK/fmassman on main,
+  acting as a deploy-only service account. There are no service-account keys. The roles and
+  setup commands are recorded here when they are run.
+- Dependency updates: Dependabot, monthly, for npm (root and web) and GitHub Actions. Minor and
+  patch updates are grouped into one PR per ecosystem; major versions wait for the yearly upgrade
+  session. CI gates every update.
+- Secrets: none. The Firebase web config is public by design, deploys use Workload Identity
+  Federation, and there is no server, so there is no Secret Manager.
+- Logging: no log service. The browser shows errors on screen with the Firestore error code,
+  each import leaves an `imports` record, deploy logs are in the GitHub Actions run, and Firestore
+  usage and rule denials are on the Firebase console's usage page.
+- Cost alerts: a Cloud Billing budget of $10 a month on the project, emailing the owner at 50%,
+  90% and 100% of actual spend and at 100% of forecast. A budget alerts and does not cap spending.
+  The only paid items are Firestore use beyond the free tier and PITR storage.
+
+### Still open (ask the owner before choosing)
+- Project id: `fmassman` if it is free, otherwise `fmassman-app`. Chosen at setup.
+
+## Reading the logs
+
+Not set up. Issue #79 ("Get Logs Working") tracks it. When logs work, record here how to query
+them read-only, for each cloud.
+
+## Verification commands (read-only)
+
+```powershell
+az staticwebapp show -n fmassman-swa -g fmassman-rg --query "{host:defaultHostname,sku:sku.name}"
+az staticwebapp hostname list -n fmassman-swa -g fmassman-rg -o table
+az staticwebapp environment list -n fmassman-swa -g fmassman-rg -o table
+az cosmosdb show -n fmassman-db-serverless -g fmassman-rg --query backupPolicy
+az cosmosdb sql container list -a fmassman-db-serverless -g fmassman-rg -d FMAMDB --query "[].name"
+```

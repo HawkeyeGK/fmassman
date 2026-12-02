@@ -127,6 +127,15 @@ APIs turned on by hand: Firestore (`firestore.googleapis.com`) and Billing Budge
 - Cost alerts: a Cloud Billing budget of $10 a month on the project, emailing the owner at 50%,
   90% and 100% of actual spend and at 100% of forecast. A budget alerts and does not cap spending.
   The only paid items are Firestore use beyond the free tier and PITR storage.
+- CI (added at cutover step 5): `.github/workflows/ci.yml` runs typecheck, build, Vitest and the
+  security-rules tests on every pull request and push to main. It deploys nothing and needs no
+  secrets. Dependabot (`.github/dependabot.yml`) is set up as above.
+- Emulators on the developer machine: Auth, Firestore and the Emulator UI under the project id
+  `demo-fmassman`, which cannot reach a real Firebase project, on ports 9099, 8080 and 4000.
+  Started with `npm run emulators`; data kept in the git-ignored `emulator-data/`.
+- JDK for the emulators: Eclipse Temurin 21 (portable zip, checksum verified) at
+  `C:\Tools\jdk-21`, named in the git-ignored `tools.local.json`. Nothing is installed
+  system-wide; CI uses `actions/setup-java`.
 
 
 ## Reading the logs

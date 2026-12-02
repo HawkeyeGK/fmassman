@@ -38,6 +38,16 @@ local.settings.json
 **/publish/
 *.zip
 
+# FM27 web app, Firebase tools and emulators
+node_modules/
+web/dist/
+emulator-data/
+tools.local.json
+firebase-debug*.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+
 # Local Claude Code settings, debug dump, and sample data containing real-looking emails
 .claude/settings.local.json
 .claude/hooks-draft/

@@ -63,8 +63,8 @@ fmassman.Api/local.settings.json, which is git-ignored.
 
 ## Google Cloud (being set up)
 
-Created 2026-12-01. Hosting and the deploy identity (Workload Identity Federation) are added
-at cutover steps 5 and 6.
+Created 2026-12-01. The web app, Hosting and the deploy identity (Workload Identity Federation)
+were added at cutover step 6 (2026-12-02).
 
 ### Resources
 | Resource | Name | Notes |
@@ -74,9 +74,37 @@ at cutover steps 5 and 6.
 | Authentication | Firebase Authentication | Google provider on, set in the console. Public-facing name "FMAssman"; support email is the owner's. No allowlisted external client IDs; default Web SDK configuration. |
 | Budget | fmassman monthly | $10 a month on Personal Dev, filtered to this project. Emails the billing admins at 50%, 90% and 100% of actual spend and 100% of forecast. |
 | Billing kill switch | project billing-guard-7k3q9 (owner's) | Disconnects the Personal Dev billing account once $100 is billed, which covers fmassman too. What fmassman keeps running after that is unverified. |
+| Web app | FMAssman | Registered in the Firebase console with the default Hosting site. Its config is public and lives in `web/src/data/firebaseConfig.ts`. |
+| Hosting | default site `fmassman` (fmassman.web.app) | Deployed only by `.github/workflows/deploy.yml`. Rewrites and headers, including the Content Security Policy, are in `firebase.json`. |
+| Deploy service account | github-deploy@fmassman.iam.gserviceaccount.com | Roles on the project: Firebase Hosting Admin, Firebase Rules Admin, Cloud Datastore Index Admin, Service Usage Consumer. No keys. |
+| Workload identity pool | `github` (global), provider `fmassman-main` | GitHub OIDC (`https://token.actions.githubusercontent.com`). Condition: repository id 1122077757, owner id 246774976, ref `refs/heads/main`, and the workflow `.github/workflows/deploy.yml` on main (`job_workflow_ref`), so no other workflow can act as the deploy account. Tokens for that repository id may act as the deploy service account (Workload Identity User). |
 
 APIs turned on by hand: Firestore (`firestore.googleapis.com`) and Billing Budgets
-(`billingbudgets.googleapis.com`). Firebase turned on its own APIs when it was added.
+(`billingbudgets.googleapis.com`), then IAM, IAM Credentials and Security Token Service
+(`iam`, `iamcredentials`, `sts`) for the deploy identity. Firebase turned on its own APIs when it
+was added.
+
+### Deploy identity setup (cutover step 6, 2026-12-02)
+Claude ran the first four with the owner's approval; the owner ran the role bindings, which the
+guard hook refuses (R1f). The ids are numeric so that a renamed repository, or a new one with the
+old name, is not trusted.
+
+    gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project fmassman
+    gcloud iam service-accounts create github-deploy --project fmassman --display-name "GitHub Actions deploy"
+    gcloud iam workload-identity-pools create github --project fmassman --location global --display-name "GitHub Actions"
+    gcloud iam workload-identity-pools providers create-oidc fmassman-main --project fmassman --location global
+      --workload-identity-pool github --issuer-uri "https://token.actions.githubusercontent.com"
+      --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref,attribute.job_workflow_ref=assertion.job_workflow_ref"
+      --attribute-condition "assertion.repository_id=='1122077757' && assertion.repository_owner_id=='246774976' && assertion.ref=='refs/heads/main' && assertion.job_workflow_ref=='HawkeyeGK/fmassman/.github/workflows/deploy.yml@refs/heads/main'"
+    # (created without job_workflow_ref, then tightened with providers update-oidc after the security review)
+    # owner, one per role: firebasehosting.admin, firebaserules.admin, datastore.indexAdmin, serviceusage.serviceUsageConsumer
+    gcloud projects add-iam-policy-binding fmassman --member "serviceAccount:github-deploy@fmassman.iam.gserviceaccount.com" --role roles/<role> --condition None
+    # owner
+    gcloud iam service-accounts add-iam-policy-binding github-deploy@fmassman.iam.gserviceaccount.com --project fmassman
+      --role roles/iam.workloadIdentityUser
+      --member "principalSet://iam.googleapis.com/projects/771601982699/locations/global/workloadIdentityPools/github/attribute.repository_id/1122077757"
+
+Whether these four roles are enough is proven by the first deploy.
 
 ### Decided (owner, 2026-11-29 and 2026-11-30)
 - Cost: stay inside the GCP free tier. The owner's $10 per month of developer credits covers only
@@ -114,8 +142,9 @@ APIs turned on by hand: Firestore (`firestore.googleapis.com`) and Billing Budge
   build, security-rules tests in the emulator). deploy.yml runs on push to main after CI passes
   and runs `firebase deploy --only hosting,firestore:rules,firestore:indexes`. GitHub signs in to
   Google Cloud with Workload Identity Federation, trusted only for HawkeyeGK/fmassman on main,
-  acting as a deploy-only service account. There are no service-account keys. The roles and
-  setup commands are recorded here when they are run.
+  acting as a deploy-only service account. There are no service-account keys. deploy.yml runs
+  when a CI run for a push to main passes, and deploys the commit CI tested. The roles and setup
+  commands are under Resources and Deploy identity setup above.
 - Dependency updates: Dependabot, monthly, for npm (root and web) and GitHub Actions. Minor and
   patch updates are grouped into one PR per ecosystem; major versions wait for the yearly upgrade
   session. CI gates every update.

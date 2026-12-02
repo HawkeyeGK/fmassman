@@ -15,9 +15,12 @@
   R5c also needs clean to be the git subcommand (after any git options such as -C, -c or
   --git-dir), and its -f
   letter is case-sensitive, so a commit message that says "clean" or a PowerShell -Force does not trip it.
-  R5e reads its -n cluster case-sensitively (lowercase letters only), so a PowerShell parameter
-  such as -ExpandProperty or -NoNewline later in the command does not trip it. It still reads the
-  whole text, so a later lowercase -n flag (head -n 5, git log -n 1) is refused; run the commit on its own.
+  R5e reads its -n cluster case-sensitively, and only from letters git commit takes as short
+  flags (a c e i m n o p q s t u v), so a PowerShell parameter such as -ExpandProperty or
+  -NoNewline, or an operator such as -notmatch or -join, does not trip it. The operators made
+  only of those letters (-ne, -in, -notin, -contains, -notcontains, -isnot, and their c and i
+  forms) are named as exceptions. It still reads the whole text, so a later lowercase -n flag
+  (head -n 5, git log -n 1) is refused; run the commit on its own.
 
   Contract with wrapper.src.ps1 (the registered hook command, unchanged):
     refuse          : reason on stderr, exit 2
@@ -51,8 +54,10 @@
       Remove-Az* and the three Get-Az key and token cmdlets, other spellings of localhost
       (0.0.0.0, 127.1), git checkout -f, func.exe, Clear-Disk, .claude/agents and .claude/commands.
     - Google Cloud: only gcloud, gsutil and firebase are in the table. The Google Cloud PowerShell
-      cmdlets, REST calls through curl, and client libraries in scripts are not. R1d also refuses a
-      gcloud command that only names delete somewhere (a --filter, or a resource called delete).
+      cmdlets, REST calls through curl, and client libraries in scripts are not. R1d refuses a
+      gcloud command that names delete or purge as a word of its own anywhere (a --filter, or a
+      resource called delete), but not inside a flag such as --delete-protection; it refuses
+      --no-delete-protection by name.
     - Write checks the new text only. Grep, Glob and Read are not in the matcher.
 #>
 $ErrorActionPreference = 'Stop'
@@ -72,6 +77,9 @@ $hookPath = '\.claude[\\/]hooks(?![\w-])|\.git[\\/]hooks|\.claude[\\/]settings(?
 $readOnly = '\s*(?:git\s+(?:diff|show|log|status|ls-files|add)|get-filehash|get-content|cat|type|rg|grep|select-string|get-childitem|ls|dir|test-path)\b(?!.*(?:--output|--pre\b))(?:2>&1|[^;&|>(){}`\r\n])*\s*\z'
 $recurse = '\s-(?:rec[a-z]*|[fidv]*r[fidvr]*)(?![a-z])|\s--recursive\b|\s/s\b'   # -r -rf -rdf -Rrf -Recurs..., not -First
 $delete = '\b(?:remove-item|ri|rm|rd|rmdir|del|erase)\b'
+# git commit short-flag letters, and the PowerShell operators spelled only with them
+$commitLetters = '[aceimnopqstuv]'
+$psOperators = '[ci]?(?:ne|in|notin|contains|notcontains|isnot)'
 $dbHost = 'documents' + '\.azure' + '\.com'
 $acctKey = 'account' + 'key='
 $cosmosName = 'cosmos' + 'dbconnection' + 'string'
@@ -88,7 +96,7 @@ $Rules = @(
     @('R2a', 'refuse', 'sh', 'listkeys|listconnectionstrings|listcredentials|listsecrets|listsastokens|regeneratekey|\blist-publishing-(?:credentials|profiles)\b|\bget-az(?:cosmosdbaccountkey|storageaccountkey|accesstoken)\b', 'key, secret, publishing credential and token reads.'),
     @('R2b', 'refuse', 'sh', '\baz\b.*(?:\bcosmosdb\s+keys\b|\blist-keys\b|\blist-read-only-keys\b|\blist-connection-strings\b|\baccount\s+get-access-token\b|\bstaticwebapp\s+(?:secrets|appsettings)\s+list\b|\bfunctionapp\b.*\bkeys\s+list\b|\bkeyvault\s+secret\s+(?:show|download)\b|\bstorage\s+account\s+keys\b|\b(?:functionapp|webapp)\b.*\bconfig\s+(?:appsettings|connection-string)\s+list\b|\bgenerate-sas\b)', 'az command that reads keys, secrets, app settings or tokens.'),
     @('R2c', 'refuse', 'sh', '\baz\b.*\b(?:regenerate|renew|rotate|reset)\b', 'az command that regenerates, renews, rotates or resets keys.'),
-    @('R1d', 'refuse', 'sh', '\bgcloud\b.*\b(?:delete|purge)\b|\bfirebase\b.*\b(?:projects|firestore|database|hosting|functions):(?:delete|remove|disable)\b', 'gcloud or firebase delete.'),
+    @('R1d', 'refuse', 'sh', '\bgcloud\b.*(?<![\w-])(?:delete|purge)(?![\w-])|\bgcloud\b.*\s--no-delete-protection\b|\bfirebase\b.*\b(?:projects|firestore|database|hosting|functions):(?:delete|remove|disable)\b', 'gcloud or firebase delete, or turning off delete protection.'),
     @('R1e', 'refuse', 'sh', '\bgsutil\b.*\b(?:rm|rb)\b|\bgcloud\b.*\bstorage\s+rm\b', 'Cloud Storage object or bucket removal.'),
     @('R1f', 'refuse', 'sh', '\bgcloud\b.*\b(?:add-iam-policy-binding|remove-iam-policy-binding|set-iam-policy)\b', 'gcloud IAM policy change.'),
     @('R2e', 'refuse', 'sh', '\bgcloud\b.*(?:\bsecrets\s+versions\s+access\b|\bprint-(?:access|identity)-token\b|\bservice-accounts\s+keys\s+create\b|\bsql\s+users\s+set-password\b|\bstorage\s+sign-url\b)|\bgsutil\b.*\bsignurl\b', 'gcloud command that reads secrets, prints tokens, creates keys or signs URLs.'),
@@ -100,7 +108,7 @@ $Rules = @(
     @('R5b', 'refuse', 'sh', '\bgit\b.*\breset\b.*--hard', 'git reset --hard.'),
     @('R5c', 'refuse', 'sh', '\bgit(?:\s+(?:-[cC]|--(?:git-dir|work-tree|namespace|config-env))\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+clean\b~(?:(?-i:\s-[a-zA-Z]*f[a-zA-Z]*)(?![\w-])|\s--force\b)', 'git clean with force.'),
     @('R5d', 'refuse', 'sh', '\bgit\b.*(?:\b(?:filter-branch|filter-repo)\b|\breflog\s+expire\b|\bgc\b.*--prune|\bupdate-ref\b.*\s-d\b)', 'git history rewrite or object pruning.'),
-    @('R5e', 'refuse', 'sh', '\bgit\b.*\bcommit\b.*(?:\s--no-verify\b|(?-i:\s-[a-z]*n[a-z]*)(?![\w-]))', 'git commit that skips the commit hooks (-n or --no-verify).'),
+    @('R5e', 'refuse', 'sh', ('\bgit\b.*\bcommit\b.*(?:\s--no-verify\b|(?-i:\s-(?!' + $psOperators + '(?![\w-]))' + $commitLetters + '*n' + $commitLetters + '*)(?![\w-]))'), 'git commit that skips the commit hooks (-n or --no-verify).'),
     @('R6a', 'refuse', 'sh', '\bgh\b.*(?:\brepo\s+(?:delete|archive|rename|transfer)\b|\brepo\s+edit\b.*--visibility|\brelease\s+delete\b|\b(?:secret|variable)\s+(?:set|delete)\b|\bworkflow\s+disable\b|\bpr\s+merge\b.*--admin)', 'destructive or settings-changing gh command.'),
     @('R6b', 'refuse', 'sh', '\bgh\b.*\bapi\b.*(?:\s-x\s*["'']?delete\b|--method[\s=]+["'']?delete\b)', 'gh api DELETE.'),
     @('R6c', 'refuse', 'sh', '\bremove-az\w*', 'Remove-Az cmdlet.'),

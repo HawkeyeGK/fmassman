@@ -93,10 +93,15 @@ C 'R1d-gcloud-delete' REFUSE 'gcloud run services delete fmassman-api --region u
 C 'R1d-firestore-delete' REFUSE 'gcloud firestore databases delete --database=x'
 C 'R1d-firebase-delete' REFUSE 'firebase firestore:delete --all-collections'
 C 'R1d-near' ALLOW 'gcloud run services describe fmassman-api --region us-central1'
+C 'R1d-no-delete-protection' REFUSE 'gcloud firestore databases update --database=(default) --no-delete-protection'
+C 'R1d-purge' REFUSE 'gcloud pubsub subscriptions purge x'
+# near-miss: the old rule refused turning delete protection on; now it only asks (A10e, an update)
+C 'A10e-delete-protection-near' ASK 'gcloud firestore databases update --database=(default) --delete-protection'
 C 'R1e-gsutil-rm' REFUSE 'gsutil rm -r gs://bucket/players'
 C 'R1e-storage-rm' REFUSE 'gcloud storage rm gs://bucket/a.png'
 C 'R1e-near' ALLOW 'gcloud storage ls gs://bucket'
 C 'R1f-iam' REFUSE 'gcloud projects add-iam-policy-binding p --member user:x --role roles/owner'
+C 'R1f-sa-binding' REFUSE 'gcloud iam service-accounts add-iam-policy-binding sa@p.iam.gserviceaccount.com --role roles/iam.workloadIdentityUser --member principalSet://x'
 C 'R1f-near' ALLOW 'gcloud projects get-iam-policy p'
 C 'R2e-secret-access' REFUSE 'gcloud secrets versions access latest --secret=OpenAiKey'
 C 'R2e-print-token' REFUSE 'gcloud auth print-access-token'
@@ -148,6 +153,14 @@ C 'R5e-expandproperty-near' ALLOW 'cd C:\repo; git commit -F "C:\tmp\msg.txt"; g
 C 'R5e-encoding-near' ALLOW 'Set-Content msg.txt "x" -Encoding utf8; git commit -F msg.txt' PowerShell
 C 'R5e-nonewline-near' ALLOW 'git commit -F msg.txt; Write-Host done -NoNewline' PowerShell
 C 'R5e-message-file-dash-near' ALLOW 'git commit -F C:\tmp\04da4018-697c-43b7\commit_msg.txt'
+# near-misses: the old rule refused these (a lowercase PowerShell operator later in the command)
+C 'R5e-notmatch-near' ALLOW 'git commit -F msg.txt; if ($out -notmatch "x") { "ok" }' PowerShell
+C 'R5e-ne-near' ALLOW 'git commit -F msg.txt; if ($LASTEXITCODE -ne 0) { exit 1 }' PowerShell
+C 'R5e-in-near' ALLOW 'git commit -F msg.txt; if ("a" -in $list) { "y" }' PowerShell
+C 'R5e-join-near' ALLOW 'git commit -F msg.txt; $a -join ","' PowerShell
+C 'R5e-contains-near' ALLOW 'git commit -F msg.txt; $list -contains "a"' PowerShell
+C 'R5e-isnot-near' ALLOW 'git commit -F msg.txt; $x -isnot [string]' PowerShell
+C 'R5e-flag-then-operator' REFUSE 'git commit -F msg.txt -n; if ($LASTEXITCODE -ne 0) { exit 1 }' PowerShell
 # accepted: a later lowercase -n flag is still refused (whole-text rule)
 C 'R5e-later-lowercase-n-accepted' REFUSE 'git commit -F msg.txt; git log -n 1'
 C 'R5b-reset' REFUSE 'git reset --hard HEAD~1'
@@ -279,6 +292,7 @@ C 'A12d-near' ALLOW 'gcloud run services list'
 C 'A10e-create' ASK 'gcloud firestore databases create --location=us-central1'
 C 'A10e-config-set' ASK 'gcloud config set project p'
 C 'A10e-enable' ASK 'gcloud services enable run.googleapis.com'
+C 'A10e-pool-create' ASK 'gcloud iam workload-identity-pools create github --location=global'
 C 'A10e-near' ALLOW 'gcloud config list'
 C 'A13-variable-url' ASK 'Invoke-RestMethod -Uri $url -Method Post' PowerShell
 C 'A13-near' ALLOW 'Invoke-RestMethod -Uri $url' PowerShell
@@ -291,6 +305,7 @@ C 'G-live-get' ALLOW "Invoke-WebRequest $U -UseBasicParsing" PowerShell
 C 'G-push-feature' ALLOW 'git push origin feature-x'
 C 'G-az-group-list' ALLOW 'az group list'
 C 'G-gh-pr-view' ALLOW 'gh pr view 5'
+C 'G-firebase-sdkconfig' ALLOW 'npx firebase apps:sdkconfig web --project fmassman'
 W 'G-write-source' ALLOW 'fmassman.Shared/Foo.cs' 'public class Foo { }'
 
 # ---- failure modes, through the real wrapper: every one must block ----

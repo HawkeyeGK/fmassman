@@ -1,7 +1,8 @@
 # FM27 Design (working document)
 
-Working design for the FM27 version of FMAssman. Once settled, it is folded into
-ARCHITECTURAL_CONTEXT.md and this file is removed. Intended behavior stays in
+Working design for the FM27 version of FMAssman, and its architecture until cutover step 8. At
+step 8, with the .NET code removed, it is folded into ARCHITECTURAL_CONTEXT.md and this file is
+removed (owner decision, 2026-12-01). Intended behavior stays in
 docs/BUSINESS-RULES.md, and where things run stays in docs/INFRASTRUCTURE.md. This document only
 refers to them.
 
@@ -627,7 +628,10 @@ request to main, so the first change to reach main removes it.
    Claude drafts the change in `.claude/hooks-draft/`, and the Blocks paragraph in CLAUDE.md
    changes with it.
 7. Feature PRs (import, pages, Squad Boards).
-8. The DNS move at Porkbun when FM27 is complete. Removing the .NET code comes after that.
+8. The DNS move at Porkbun when FM27 is complete. Removing the .NET code comes after that, in
+   one PR that also rewrites ARCHITECTURAL_CONTEXT.md from this document, deletes this file, and
+   updates every link to it (in CLAUDE.md, the docs, the agents, `ci.yml`, `firestore.rules` and
+   code comments).
 
 ## 11. Secrets, logging and cost alerts
 

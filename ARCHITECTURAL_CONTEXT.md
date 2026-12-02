@@ -4,9 +4,18 @@ How FMAssman is built. Intended behavior is in docs/BUSINESS-RULES.md; where it 
 docs/INFRASTRUCTURE.md; rules for working in the repo are in CLAUDE.md. Written 2026-11-29 from
 the code on main (commit 988dc65). Replaces ARCHITECTURE.md and PROJECT_CONTEXT.md.
 
-Until the FM27 design is folded in at cutover step 5, this describes the FM26 .NET system on
-Azure. The FM27 design, including the Firestore collections and document shapes, is in
-docs/FM27-DESIGN.md.
+This describes the FM26 .NET system on Azure, which stays in the repo, frozen, until cutover
+step 8. The FM27 architecture, including the Firestore collections and document shapes, is in
+docs/FM27-DESIGN.md until then. At step 8 the .NET code is removed, this file is rewritten from
+the design, and FM27-DESIGN.md is deleted (owner decision, 2026-12-01).
+
+Built so far for FM27 (cutover step 5, PR #83):
+- `web/`: the React, Vite and TypeScript app. `src/calc` holds the calculations ported from
+  Shared, tested against the golden fixture; `src/data` connects to Firebase and checks access;
+  `src/auth` handles Google sign-in; the pages are placeholders.
+- `firestore.rules` and `tests/rules/`: owner-only access, tested in the Firestore emulator.
+- `firebase.json`, `.firebaserc`, `scripts/`: Firebase config and the emulator and JDK scripts.
+- `.github/workflows/ci.yml` and `.github/dependabot.yml`: CI and dependency updates.
 
 ## 1. System Overview
 

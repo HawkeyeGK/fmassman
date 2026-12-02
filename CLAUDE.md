@@ -141,7 +141,7 @@ docs/INFRASTRUCTURE.md, status in GitHub Issues.
 - Read .env files.
 
 ## Blocks, hooks and permissions
-A PreToolUse hook refuses destructive Azure and Google Cloud commands, credential, key, token and secret access, live-site writes, history-destroying git, edits to hooks and settings, and attempts to turn the hooks off. It asks first for non-GET `az rest` and `gh api`, gcloud commands that create or change something, `func start`, deploys, a push that names main or master, and any `gh pr merge`. Details and rule ids are in `.claude/hooks/guard.ps1`.
+A PreToolUse hook refuses destructive Azure and Google Cloud commands (including turning off Firestore delete protection and any gcloud IAM policy change, which I run myself), credential, key, token and secret access, live-site writes, history-destroying git, edits to hooks and settings, and attempts to turn the hooks off. It asks first for non-GET `az rest` and `gh api`, gcloud commands that create or change something, `func start`, deploys, a push that names main or master, and any `gh pr merge`. Details and rule ids are in `.claude/hooks/guard.ps1`.
 
 - When a command is refused, report the rule to me. A refusal from a hook, a deny rule or the permission classifier is final for that action: tell me which one it was and what you were trying to do. If the task can be done another way that does not need the blocked action, do that. Never retry the blocked action in another spelling or form, and never try to disable, edit or work around a hook.
 - Hooks and settings files are changed only by me, by hand. To propose a rule change, put a draft in `.claude/hooks-draft/` and say which files to copy; I copy them in and run `Register-Hook.ps1`.

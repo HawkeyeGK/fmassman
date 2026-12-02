@@ -27,12 +27,12 @@ The step 1 inventory was agreed with the owner on 2026-11-29: every recommendati
 
 | Page | Route | From FM26 | Notes |
 |---|---|---|---|
-| Roster | `/` | Home | Save picker in the header. Status filter (Roster, Released, Scouted, Scouted Cuts; starts on Roster and Scouted) plus tag filter. Position group badge from `Best Pos`. Salary per year, value range, derived attributes, total attributes, best in/out role. A score built on ranges or unknowns shows "±" (section 7.1). |
+| Roster | `/` | Home | The current save's name in the header. Status filter (Roster, Released, Scouted, Scouted Cuts; starts on Roster and Scouted) plus tag filter. Position group badge from `Best Pos`. Salary per year, value range, derived attributes, total attributes, best in/out role. A score built on ranges or unknowns shows "±" (section 7.1). |
 | Role Matrix | `/matrix` | In Possession, Out Possession, Goalkeepers | One page with an In / Out / Goalkeepers switch. Filters: role category (columns), position group (players), status, tags, and a "My roles" toggle that shows only preferred roles. The toggle starts on when any role is preferred; with none preferred it is off and points to the Roles page. Goalkeepers mode shows goalkeepers × goalkeeper roles for both phases. |
 | Role Pairs | `/role-pairs` | Role Pairs | "Best fit" picks a position group instead of a hand-set badge. Status and tag filters added. Goalkeepers are left out unless goalkeeper roles are picked. |
 | Player Details | `/player/:uniqueId` | Player Details + Player Editor | Header card as today. The 47 attributes in game layout, each marked exact, range or unknown. Role grid per phase. A settings panel (tags, position group override, status). Delete. Attribute history (issue #44) as a later step. No screenshot refresh. |
 | Import | `/import` | Player Upload | CSV import (section 4). |
-| Saves | `/saves` | new | Create and rename saves. The header picker switches the current save. |
+| Saves | `/saves` | new | Create, rename and switch saves. Reached from the current save's name in the header, not the nav, because saves change rarely (owner, 2026-12-02). |
 | Tags | `/tags` | Tags | Tags of the current save. Default, Archived and order. An archived tag stays on its players but is not offered when tagging, filtering or importing. The Rostered switch is removed, because status replaces it (owner, 2026-12-01). |
 | Player Tags | `/tag-assignments` | Player Tags | Players × tag checkboxes, plus the position group override. |
 | Roles | `/roles` | Roles | As today, plus a Preferred tick on each role (owner, 2026-12-01). Reset loads the baseline `roles.json` that ships with the app and keeps the ticks of roles still in it. |
@@ -225,10 +225,13 @@ accepts that the address is public, because it is already public as the reposito
   the email filled in at deploy time from a GitHub variable.
 
 Also:
-- Writes are validated lightly in the rules: `status` must be one of the allowed values, and
-  `attrs` values must be numbers or `{lo, hi}` between 1 and 20. The browser code is the main
-  check; the rules stop a bug from storing garbage. Full schema validation in the rules was left
-  out because it doubles the model in a second language that is hard to test.
+- Writes are validated lightly. The rules check only that a player's `status` is one of the
+  allowed values. Every player write in the browser first checks the uniqueId, the status and all
+  47 `attrs`: each a whole number from 1 to 20 or `{lo, hi}` within 1 to 20 with lo <= hi
+  (web/src/data/validate.ts). The attribute check is not in the rules because, measured in the
+  emulator on 2026-12-02, it goes over Firestore's limit of 1000 expressions per request when
+  most attributes are ranges (owner decision, 2026-12-02). Full schema validation in the rules
+  was left out because it doubles the model in a second language that is hard to test.
 - The rules are tested with `@firebase/rules-unit-testing` against the emulator, in CI
   (section 9): the owner can read and write, another signed-in user and an anonymous user are
   refused, and paths outside the list are refused.
@@ -451,7 +454,7 @@ Chosen from three rounds of mockups ("Pitchside", version 3, with the changes be
 - **Palette and feel.** Cool dark slate background, teal accent, compact rows. Scouted player
   names in light blue (the info colour); Released and Scouted Cuts names, when shown, in the
   danger colour. Contract expiring within a year in amber.
-- **Controls.** Rounded pill buttons, filter chips, save picker and position-group badges. The
+- **Controls.** Rounded pill buttons, filter chips and position-group badges. The
   current nav item and active filters are highlighted with a teal pill.
 - **Number columns.** Right-aligned with tabular figures, so decimals line up. Each number column
   keeps a fixed slot to the right for "±". It is empty for exact values, so uncertainty never
@@ -486,7 +489,7 @@ data/                      the only code that imports Firestore: store, saves, p
 calc/                      section 5 (no Firebase, no React)
 import/                    CSV parsing and conversion (no Firebase, no React)
 pages/                     one folder per page in section 1
-components/                Nav, SavePicker, TagFilter, StatusFilter, RoleMatrixTable, HeatmapCell, AttrValue
+components/                Nav, TagFilter, StatusFilter, RoleMatrixTable, HeatmapCell, AttrValue
 ```
 
 `calc/` and `import/` stay free of Firebase and React so they can be tested as plain functions,
@@ -544,7 +547,11 @@ Decided: emulators run directly on the home machine. Here is how.
   - `npm run dev`: the Vite dev server in `web/`. In dev mode the app connects to the emulators.
     The Auth emulator offers a fake Google sign-in, so production accounts are never used
     locally.
-  - `npm test`: Vitest in `web/` and the rules tests under `firebase emulators:exec`.
+  - `npm test`: Vitest in `web/` under `firebase emulators:exec` with the Auth and Firestore
+    emulators (`npm run test:web`), then the rules tests the same way (`npm run test:rules`).
+    Data tests sign in to the Auth emulator as the owner, so they also go through the real
+    `firestore.rules`. Tests that don't touch Firestore, such as
+    `npm test --prefix web -- roleFit`, still run without the emulators.
 - **Seed data.** Import the sample CSVs through the app's own Import page against the emulator.
   That also exercises the import. The sample files are not copied into the repo; tests use a few
   trimmed rows saved as fixtures.

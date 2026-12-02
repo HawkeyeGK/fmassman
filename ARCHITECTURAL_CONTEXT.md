@@ -4,6 +4,10 @@ How FMAssman is built. Intended behavior is in docs/BUSINESS-RULES.md; where it 
 docs/INFRASTRUCTURE.md; rules for working in the repo are in CLAUDE.md. Written 2026-11-29 from
 the code on main (commit 988dc65). Replaces ARCHITECTURE.md and PROJECT_CONTEXT.md.
 
+Until the FM27 design is folded in at cutover step 5, this describes the FM26 .NET system on
+Azure. The FM27 design, including the Firestore collections and document shapes, is in
+docs/FM27-DESIGN.md.
+
 ## 1. System Overview
 
 FMAssman is a single-user helper for Football Manager. It stores the owner's players and their

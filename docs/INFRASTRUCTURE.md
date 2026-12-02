@@ -22,17 +22,19 @@ Status: **Azure is live. Google Cloud is designed and not set up.** Every GCP ch
 - fmassman.com and www.fmassman.com are custom domains on the Static Web App, both Ready.
 - Registrar and DNS: Porkbun (owner, 2026-11-29). DNS records: unverified.
 
-### Deploys and PR previews
-- Source: GitHub HawkeyeGK/fmassman. One branch, `main`, is production. There is no staging site.
-- Workflow "Azure Static Web Apps CI/CD" (.github/workflows/azure-static-webapp.yml) deploys on
-  every push to main, and builds a preview for each pull request to main; closing the PR removes
-  the preview. It has no test step. Secret: AZURE_STATIC_WEB_APPS_API_TOKEN_GRAY_TREE_0EAF1F610
-  (name only).
-- Build inputs: app_location fmassman.Client, api_location fmassman.Api, output_location wwwroot.
-- Previews: treat them as using the production database and storage (app settings are shared;
-  unverified for this app). The Free tier allows 3 preview environments. Close PRs promptly.
-- Preview addresses appear in `az staticwebapp environment list --name fmassman-swa
-  --resource-group fmassman-rg`, where rows other than `default` are previews.
+### Deploys
+- The Azure site keeps serving its last deployment, which should be `988dc65` (tag
+  `fm26-final`); unverified, because GitHub shows no Actions run history for the repo.
+- Nothing deploys to Azure any more. The workflow "Azure Static Web Apps CI/CD"
+  (.github/workflows/azure-static-webapp.yml) was deleted on 2026-12-01 (cutover step 2,
+  docs/FM27-DESIGN.md). It had deployed every push to main and built a preview for each pull
+  request to main.
+- The repository secret AZURE_STATIC_WEB_APPS_API_TOKEN_GRAY_TREE_0EAF1F610 (name only) is no
+  longer used. Removing it is the owner's call when Azure is retired.
+- Build inputs of that deployment: app_location fmassman.Client, api_location fmassman.Api,
+  output_location wwwroot.
+- No preview environments should remain. To check: `az staticwebapp environment list --name
+  fmassman-swa --resource-group fmassman-rg`, where any row other than `default` is a preview.
 
 ### Sign-in
 - Static Web Apps built-in authentication with the Entra ID (AAD) provider (`/login` rewrites to

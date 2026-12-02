@@ -17,16 +17,21 @@ The emulators need the portable JDK; the npm scripts point JAVA_HOME at it for t
 process only. npm run dev runs only against the emulators. No local setting points at
 production. Project layout is in ARCHITECTURAL_CONTEXT.md.
 
-Hosting is Firebase Hosting. A merge or push to main deploys to production. There is no
+These commands work from cutover step 5, when the web app is added. Until then the repo has
+only the .NET code: dotnet build fmassman.sln and dotnet test fmassman.Tests/fmassman.Tests.csproj.
+
+Hosting is Firebase Hosting. Nothing deploys from main until cutover step 6 in
+docs/FM27-DESIGN.md; from then on a merge or push to main deploys to production. There is no
 staging site and there are no PR previews: I am the only user. Test in the emulators.
 
 ## Cloud move (Azure to GCP)
 The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
 - docs/INFRASTRUCTURE.md records each fact under the cloud it belongs to. Say which cloud a
   command, setting or resource is for.
-- The last .NET version is tagged fm26-final. After that, main deploys to GCP, and the
-  Azure deploy workflow and .NET code can be removed. Don't delete the Azure resources
-  themselves until I say to retire Azure; the Azure site stays up as a reference.
+- The last .NET version is tagged fm26-final. The Azure deploy workflow is removed at cutover
+  step 2, so the Azure site keeps serving that version and nothing redeploys it. main deploys
+  to GCP from cutover step 6, and the .NET code is removed after the DNS move. Don't delete the
+  Azure resources themselves until I say to retire Azure; the Azure site stays up as a reference.
 - The GCP services are decided and listed in docs/INFRASTRUCTURE.md (Google Cloud) and
   docs/FM27-DESIGN.md. Adding a GCP service that isn't listed there, or swapping one, is an
   architecture decision. Ask me, with options, before choosing.
@@ -66,7 +71,8 @@ The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
 - Ask before git push and again before gh pr create.
 - After opening or updating a PR, wait for its checks to finish before reporting. "No checks
   reported" means not started, not passed. Never ask to merge before every check has finished
-  and passed.
+  and passed. The cutover step 2 PR is the exception: the repo has no workflow until step 5, so
+  confirm its checks list is empty instead, and stop if an Azure job appears.
 - After a PR is merged (I say so, or you merged it): verify the PR is MERGED and the local tip
   matches its head (gh pr view <number> --json state,headRefOid); if either fails, stop and
   tell me. Switch to main (if not already on it) and pull with --ff-only. Delete the local

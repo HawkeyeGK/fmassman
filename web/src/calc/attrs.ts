@@ -23,6 +23,17 @@ export const ATTR_KEYS = [...TECHNICAL, ...SET_PIECES, ...MENTAL, ...PHYSICAL, .
 
 export type AttrKey = (typeof ATTR_KEYS)[number];
 
+/** The 36 non-goalkeeping attributes: what outfield players are totalled on and outfield roles weight (D9). */
+export const OUTFIELD_ATTRS: readonly AttrKey[] = [...TECHNICAL, ...SET_PIECES, ...MENTAL, ...PHYSICAL];
+
+/** The 35 goalkeeper attributes: goalkeeping, First Touch, Passing, mental and physical (D9). */
+export const GOALKEEPER_ATTRS: readonly AttrKey[] = [...GOALKEEPING, 'FirstTouch', 'Passing', ...MENTAL, ...PHYSICAL];
+
+/** The attribute's name for display: its key with the words split, as the export headers show it. */
+export function attrLabel(key: AttrKey): string {
+  return key.replace(/([a-z])([A-Z])/g, '$1 $2');
+}
+
 /** A number when the game shows the attribute exactly; a range otherwise. Unknown is 1-20. */
 export type Attr = number | { lo: number; hi: number };
 

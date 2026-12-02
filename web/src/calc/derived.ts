@@ -1,4 +1,4 @@
-import { GOALKEEPING, MENTAL, PHYSICAL, SET_PIECES, TECHNICAL, highOf, lowOf, valueOf, certaintyOf, type AttrKey, type Attrs } from './attrs';
+import { GOALKEEPER_ATTRS, OUTFIELD_ATTRS, highOf, lowOf, valueOf, certaintyOf, type Attrs } from './attrs';
 import { equalWeights, weightedScore, type Score, type Weights } from './score';
 
 // Derived attributes and total attributes (docs/BUSINESS-RULES.md section 3). The formulas are
@@ -53,15 +53,12 @@ export interface Total {
   confidence: number;
 }
 
-const OUTFIELD_TOTAL: readonly AttrKey[] = [...TECHNICAL, ...SET_PIECES, ...MENTAL, ...PHYSICAL];
-const GOALKEEPER_TOTAL: readonly AttrKey[] = [...GOALKEEPING, 'FirstTouch', 'Passing', ...MENTAL, ...PHYSICAL];
-
 /**
  * Total attributes (D9): outfield players sum the 36 non-goalkeeping attributes; goalkeepers sum
  * the 11 goalkeeping attributes, First Touch, Passing, and the mental and physical ones (35).
  */
 export function totalAttributes(attrs: Attrs, isGoalkeeper: boolean): Total {
-  const keys = isGoalkeeper ? GOALKEEPER_TOTAL : OUTFIELD_TOTAL;
+  const keys = isGoalkeeper ? GOALKEEPER_ATTRS : OUTFIELD_ATTRS;
   let value = 0;
   let low = 0;
   let high = 0;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ATTR_KEYS, certaintyOf, highOf, isAttrKey, lowOf, UNKNOWN, valueOf } from './attrs';
+import {
+  ATTR_KEYS, GOALKEEPER_ATTRS, GOALKEEPING, OUTFIELD_ATTRS, attrLabel, certaintyOf, highOf, isAttrKey, lowOf, UNKNOWN, valueOf,
+} from './attrs';
 
 describe('attrs', () => {
   it('attrKeys_HasFortySevenUniqueKeys', () => {
@@ -40,5 +42,23 @@ describe('attrs', () => {
   it('isAttrKey_RecognisesRoleAttributeNames', () => {
     expect(isAttrKey('RushingOut')).toBe(true);
     expect(isAttrKey('Rushing Out')).toBe(false);
+  });
+
+  it('outfieldAttrs_HasTheThirtySixNonGoalkeepingAttributes', () => {
+    expect(OUTFIELD_ATTRS).toHaveLength(36);
+    expect(OUTFIELD_ATTRS.some((k) => (GOALKEEPING as readonly string[]).includes(k))).toBe(false);
+  });
+
+  it('goalkeeperAttrs_HasGoalkeepingFirstTouchPassingMentalAndPhysical', () => {
+    expect(GOALKEEPER_ATTRS).toHaveLength(35);
+    expect(GOALKEEPER_ATTRS).toContain('FirstTouch');
+    expect(GOALKEEPER_ATTRS).toContain('Passing');
+    expect(GOALKEEPER_ATTRS).not.toContain('Finishing');
+  });
+
+  it('attrLabel_SplitsWords', () => {
+    expect(attrLabel('Pace')).toBe('Pace');
+    expect(attrLabel('FirstTouch')).toBe('First Touch');
+    expect(attrLabel('OneOnOnes')).toBe('One On Ones');
   });
 });

@@ -125,6 +125,10 @@ The owner wants to try different approaches here before settling on one. *(Owner
 
 - `roles.json` is the baseline role list. The owner can edit roles and their weights in the app.
   *(Owner decision, 2026-11-29)*
+- A role weights some of the attributes, each with a whole number from 1 to 10, and needs at least
+  one. Outfield roles weight only the 36 non-goalkeeping attributes; goalkeeper roles weight only
+  the 35 goalkeeper attributes (the same sets as total attributes, section 3).
+  *(Owner decision, 2026-12-02)*
 - Reset replaces the stored roles with the baseline. *(Owner decision, 2026-11-29)*
 - Roles are shared by every save. *(Owner decision, 2026-11-29)*
 - The owner can mark roles as preferred. Role-fit pages can show only the preferred roles, and

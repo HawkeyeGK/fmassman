@@ -4,8 +4,9 @@ Facts about where FMAssman runs. No secrets, keys or setting values belong here,
 Each fact sits under the cloud it belongs to. Last checked 2026-11-29 with read-only `az`
 commands. "Unverified" means it could not be checked from the repo or a read-only command.
 
-Status: **Azure is live. Google Cloud is partly set up** (project, Firestore, sign-in and budget,
-2026-12-01). Hosting and the deploy identity come at cutover steps 5 and 6 (docs/FM27-DESIGN.md).
+Status: **Azure is live at fmassman.com. Google Cloud is set up and main deploys to it**, at
+fmassman.web.app, since 2026-12-02 (cutover step 6). The domain moves at step 8
+(docs/FM27-DESIGN.md).
 
 ## Azure (live)
 
@@ -61,7 +62,7 @@ fmassman.Api/local.settings.json, which is git-ignored.
   restore. For a bulk or destructive change, take an export first (/data-change).
 - Blob soft delete: unverified.
 
-## Google Cloud (being set up)
+## Google Cloud (live at fmassman.web.app)
 
 Created 2026-12-01. The web app, Hosting and the deploy identity (Workload Identity Federation)
 were added at cutover step 6 (2026-12-02).

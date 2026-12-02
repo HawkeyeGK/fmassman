@@ -517,8 +517,9 @@ install time but add a layer that rarely pays off with two packages.
 
 Hosting config: rewrite every path to `/index.html`. Send `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin`, and a Content Security Policy that allows
-Firebase Auth and Firestore. The exact CSP is worked out
-against the emulator and production during the build.
+Firebase Auth and Firestore. The CSP is a strict list, enforced from the first deploy (owner,
+2026-12-02): the site itself plus the Google hosts that sign-in and Firestore use. The value is
+in `firebase.json` and is checked in production after each change.
 
 ## 9. Local development with the Firebase emulators
 
@@ -620,8 +621,10 @@ request to main, so the first change to reach main removes it.
    PR that adds the web app, emulator setup, CI and the golden fixture file. It is the first PR
    with checks.
 6. First, set up Workload Identity Federation (the deploy service account, pool, provider and
-   binding) and prove its roles with the first deploy; record the roles and commands in
-   docs/INFRASTRUCTURE.md. Then a PR that adds the deploy workflow. From then on, main deploys to GCP, and the Azure site
+   binding) and record the roles and commands in docs/INFRASTRUCTURE.md. Then a PR that adds the
+   deploy workflow. The provider trusts main only, so merging that PR is the first deploy and
+   proves the roles (owner, 2026-12-02); a missing role is added and the job re-run. The guard
+   hook refuses IAM bindings, so the owner runs those. From then on, main deploys to GCP, and the Azure site
    keeps serving its last build. Remind the owner, before this PR, to update the guard hook for
    GCP: `firebase deploy` asks first, `firebase firestore:delete` and other destructive Firebase
    commands are refused, and the `func start` and `az` rules can go once Azure is retired.

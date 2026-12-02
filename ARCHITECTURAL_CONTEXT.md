@@ -9,13 +9,15 @@ step 8. The FM27 architecture, including the Firestore collections and document 
 docs/FM27-DESIGN.md until then. At step 8 the .NET code is removed, this file is rewritten from
 the design, and FM27-DESIGN.md is deleted (owner decision, 2026-12-01).
 
-Built so far for FM27 (cutover step 5, PR #83):
+Built so far for FM27 (cutover step 5, PR #83, and step 6):
 - `web/`: the React, Vite and TypeScript app. `src/calc` holds the calculations ported from
   Shared, tested against the golden fixture; `src/data` connects to Firebase and checks access;
   `src/auth` handles Google sign-in; the pages are placeholders.
 - `firestore.rules` and `tests/rules/`: owner-only access, tested in the Firestore emulator.
 - `firebase.json`, `.firebaserc`, `scripts/`: Firebase config and the emulator and JDK scripts.
 - `.github/workflows/ci.yml` and `.github/dependabot.yml`: CI and dependency updates.
+- `.github/workflows/deploy.yml`: deploys Hosting and the Firestore rules and indexes after CI
+  passes on main.
 
 ## 1. System Overview
 

@@ -4,6 +4,7 @@ import { signInWithGoogle, signOutOfApp, useSession } from './auth/useSession';
 import { StoreProvider, useAppState } from './data/StoreProvider';
 import { ImportPage } from './pages/import/ImportPage';
 import { MatrixPage } from './pages/matrix/MatrixPage';
+import { PairsPage } from './pages/pairs/PairsPage';
 import { Placeholder } from './pages/Placeholder';
 import { RolesPage } from './pages/roles/RolesPage';
 import { RosterPage } from './pages/roster/RosterPage';
@@ -28,6 +29,7 @@ const PAGES = [
 const BUILT: Partial<Record<(typeof PAGES)[number]['path'], () => ReactNode>> = {
   '/': RosterPage,
   '/matrix': MatrixPage,
+  '/role-pairs': PairsPage,
   '/import': ImportPage,
   '/tags': TagsPage,
   '/roles': RolesPage,

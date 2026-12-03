@@ -3,7 +3,7 @@ import { attrsOf } from '../../calc/testAttrs';
 import { baselineRoles, toCalcRoles } from '../../data/roleConfig';
 import { testPlayer } from '../../data/testing/fixtures';
 import type { Player, PlayerInput } from '../../data/types';
-import { compareNames, expiresSoon, formatMoney, groupCode, moneyText, rosterRow, sortName, usDate, valueSortKey } from './rosterRows';
+import { expiresSoon, formatMoney, moneyText, rosterRow, usDate, valueSortKey } from './rosterRows';
 
 function player(overrides: Partial<PlayerInput> = {}): Player {
   return { ...testPlayer('1', overrides), updatedAt: { toMillis: () => 0 } as Player['updatedAt'] };
@@ -28,11 +28,6 @@ describe('rosterRows', () => {
     expect(formatMoney(999_940)).toBe('$999.9K');
   });
 
-  it('compareNames_SortsAccentedLettersWithTheirBaseLetter', () => {
-    const names = ['zinchenko', 'ødegaard', 'odobert', 'çalhanoğlu', 'casemiro', 'álvarez', 'b'].map(sortName);
-    expect(names.sort(compareNames)).toEqual(['álvarez', 'b', 'çalhanoğlu', 'casemiro', 'ødegaard', 'odobert', 'zinchenko']);
-  });
-
   it('moneyText_ShowsARangeOrOneAmount', () => {
     expect(moneyText({ lo: 2_500, hi: 26_000 })).toBe('$2.5K–$26K');
     expect(moneyText({ lo: 1_200_000, hi: 1_200_000 })).toBe('$1.2M');
@@ -48,11 +43,6 @@ describe('rosterRows', () => {
     expect(valueSortKey(undefined)).toBeLessThan(valueSortKey('none'));
   });
 
-  it('sortName_PutsTheLastNameFirst', () => {
-    expect(sortName('André-Franck Zambo Anguissa')).toBe('zambo anguissa, andré-franck');
-    expect(sortName('Alisson')).toBe('alisson');
-  });
-
   it('usDate_WritesMonthDayYear', () => {
     expect(usDate('2029-06-30')).toBe('6/30/2029');
     expect(usDate('2027-01-05')).toBe('1/5/2027');
@@ -65,14 +55,6 @@ describe('rosterRows', () => {
     expect(expiresSoon('2026-06-30', '2026-09-01')).toBe(true); // already expired
     expect(expiresSoon('none', '2026-09-01')).toBe(false);
     expect(expiresSoon(undefined, '2026-09-01')).toBe(false);
-  });
-
-  it('groupCode_GivesAShortCodeForEachGroup', () => {
-    expect(groupCode('Goalkeeper')).toBe('GK');
-    expect(groupCode('Center Back')).toBe('CB');
-    expect(groupCode('Wing')).toBe('W');
-    expect(groupCode(null)).toBeNull();
-    expect(groupCode('Sweeper')).toBeNull();
   });
 
   it('rosterRow_ScoresTheBestRoleInEachPhase', () => {

@@ -93,6 +93,28 @@
   text-align: right;
 }
 
+/* Heatmap cells: every cell the same size, no gaps or rounded corners, white text on the colour. */
+.table td.heat {
+  width: 5.5rem;
+  min-width: 5.5rem;
+  max-width: 5.5rem;
+  padding: 0.3rem 0.25rem;
+  text-align: center;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th.heatHead {
+  width: 5.5rem;
+  min-width: 5.5rem;
+  max-width: 5.5rem;
+  padding: 0.25rem;
+  white-space: normal;
+  vertical-align: bottom;
+  text-align: center;
+  font-size: 0.75rem;
+}
+
 .pinned {
   position: sticky;
   left: 0;

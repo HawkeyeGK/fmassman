@@ -499,8 +499,8 @@ Chosen from three rounds of mockups ("Pitchside", version 3, with the changes be
   its minimum spread of 15 points), with colours softened for the dark background. The heatmap
   is one solid block: every cell the same width and height, no gaps and no rounded corners, so
   no outlier is missed because its cell is smaller. Considered and not chosen: a one-colour teal
-  scale. The scale keeps FM26's cubic curve, so only the best scores turn green, at 50%
-  saturation and 30% lightness instead of FM26's 70% and 35% (`web/src/calc/heatmap.ts`). "The
+  scale. The scale keeps FM26's cubic curve, so only the best scores turn green, at 60%
+  saturation and 35% lightness instead of FM26's 70% and 35% (`web/src/calc/heatmap.ts`). "The
   players shown" means after the status, tag and group filters, not the name search, so colours
   do not shift while typing (owner, 2026-12-03).
 - **Player Details attributes.** Exact values in white, ranges as the range only in grey (for

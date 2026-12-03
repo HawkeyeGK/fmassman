@@ -163,7 +163,10 @@ export function MatrixPage() {
       {columns.length === 0 ? (
         <p className="muted">
           No roles to show.{' '}
-          {myRoles ? 'None of your preferred roles is in this view: turn off My roles or choose another category.' : ''}
+          {myRoles &&
+            (mode === 'Goalkeepers'
+              ? 'None of your preferred roles is a goalkeeper role: turn off My roles or mark goalkeeper roles as preferred on Roles.'
+              : 'None of your preferred roles is in this view: turn off My roles or choose another category.')}
         </p>
       ) : (
         <DataTable

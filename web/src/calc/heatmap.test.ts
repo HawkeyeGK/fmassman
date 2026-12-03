@@ -19,18 +19,18 @@ describe('heatmap', () => {
 
   it('heatColour_GoesFromRedAtTheBottomToGreenAtTheTop', () => {
     const scale = { min: 40, max: 90 };
-    expect(heatColour(scale, 40)).toBe('hsl(0 50% 30%)');
-    expect(heatColour(scale, 90)).toBe('hsl(120 50% 30%)');
+    expect(heatColour(scale, 40)).toBe('hsl(0 60% 35%)');
+    expect(heatColour(scale, 90)).toBe('hsl(120 60% 35%)');
   });
 
   it('heatColour_UsesACubicCurve', () => {
     // Halfway up the scale is 1/8 of the way from red to green: hue 15.
-    expect(heatColour({ min: 0, max: 100 }, 50)).toBe('hsl(15 50% 30%)');
+    expect(heatColour({ min: 0, max: 100 }, 50)).toBe('hsl(15 60% 35%)');
   });
 
   it('heatColour_ClampsScoresOutsideTheScale', () => {
     const scale = { min: 40, max: 90 };
-    expect(heatColour(scale, 10)).toBe('hsl(0 50% 30%)');
-    expect(heatColour(scale, 99)).toBe('hsl(120 50% 30%)');
+    expect(heatColour(scale, 10)).toBe('hsl(0 60% 35%)');
+    expect(heatColour(scale, 99)).toBe('hsl(120 60% 35%)');
   });
 });

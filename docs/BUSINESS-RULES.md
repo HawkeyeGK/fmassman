@@ -52,7 +52,8 @@ the end.
 - A player's name is stored as the export gives it. Where a page needs a first and last name,
   the first word is the first name and the rest is the last name, so "André-Franck Zambo
   Anguissa" is André-Franck and Zambo Anguissa. A one-word name such as "Alisson" is all last
-  name. *(Owner decision, 2026-12-02)*
+  name. *(Owner decision, 2026-12-02)* Lists sorted by name sort by last name, ignoring accents
+  and capitals, so "Ødegaard" sorts with the Os. *(Owner decision, 2026-12-03)*
 - The export has no in-game date. The owner enters it on import; the field starts blank and the
   import cannot be saved without it. *(Owner decision, 2026-11-29)* When the date is more than a
   year before or after the save's last import date, the import asks for confirmation first,
@@ -138,6 +139,17 @@ The owner wants to try different approaches here before settling on one. *(Owner
   against Goalkeeper roles. A player is a goalkeeper when the game's position list for them
   includes `GK`. *(Owner decision, 2026-11-29)*
 
+### Ranks and colours
+
+- Personality and playing time sort by the previous version's ranks, and unknown values sort
+  last. Personalities are coloured by tier: elite (Model Citizen to Professional), strong (Fairly
+  Professional, Spirited, Resilient), and a warning from Sporting down. Playing time is coloured
+  gold for Star Player, elite for Important Player and strong for Regular Starter, with a warning
+  for any loan. A player with no personality, as on every shortlist, is not coloured.
+  *(Owner decision, 2026-12-03: ported from the previous version)*
+- A contract ending within a year of the save's last import date, or already ended, is shown in
+  amber. *(Owner decision, 2026-12-03)*
+
 ## 4. Roles
 
 - `roles.json` is the baseline role list. The owner can edit roles and their weights in the app.
@@ -151,6 +163,10 @@ The owner wants to try different approaches here before settling on one. *(Owner
 - The owner can mark roles as preferred. Role-fit pages can show only the preferred roles, and
   this combines with the filter on players' position groups. Tactics from the previous version
   are not carried over; preferred roles replace them. *(Owner decision, 2026-12-01)*
+- On the Roster, Best in and Best out show each player's best preferred role in that phase. When
+  no preferred role applies to the player in a phase, for example a goalkeeper when only outfield
+  roles are preferred, or when no role is preferred, the best of all roles is shown, marked as
+  not one of the preferred roles. *(Owner decision, 2026-12-03)*
 - Reset keeps which roles are preferred, for every role that is still in the baseline. A role new
   to the baseline starts as not preferred. *(Owner decision, 2026-12-01)*
 
@@ -166,7 +182,9 @@ The owner wants to try different approaches here before settling on one. *(Owner
   have it, the app offers to archive it instead. *(Owner decision, 2026-12-02)*
 - Pages filter by status and by tags. The status filter starts on Roster and Scouted. The tag
   filter starts on the default tags, or on none if no tag is a default, and no tags selected
-  means any tag, so untagged players still show. *(Owner decision, 2026-12-01)*
+  means any tag, so untagged players still show. *(Owner decision, 2026-12-01)* With tags
+  selected, a player shows when they have any of them. *(Owner decision, 2026-12-03: kept from
+  the previous version)*
 - An import can apply one or more of the save's tags to every player in it. This only adds tags;
   it never removes tags a player already has. Choosing no tags is allowed.
   *(Owner decision, 2026-12-01)* No tag starts ticked. *(Owner decision, 2026-12-03)*

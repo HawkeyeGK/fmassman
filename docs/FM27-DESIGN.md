@@ -27,7 +27,7 @@ The step 1 inventory was agreed with the owner on 2026-11-29: every recommendati
 
 | Page | Route | From FM26 | Notes |
 |---|---|---|---|
-| Roster | `/` | Home | The current save's name in the header. Status filter (Roster, Released, Scouted, Scouted Cuts; starts on Roster and Scouted) plus tag filter. Position group badge from `Best Pos`. Salary per year, value range, derived attributes, total attributes, best in/out role. A score built on ranges or unknowns shows "±" (section 7.1). |
+| Roster | `/` | Home | The current save's name in the header. Status filter (Roster, Released, Scouted, Scouted Cuts; starts on Roster and Scouted) plus tag filter. Columns: Name with a position group badge, Age, Personality, Playing time (with a Loan badge), Value (the range, one amount or Not for Sale, sorted by the top of the range), Salary per year, Expires, the seven derived attributes, TA, Best in and Best out (preferred roles; BUSINESS-RULES section 4). Sorted by last name; every player on one page; name search and a column chooser remembered in the browser. A score built on ranges or unknowns shows "±" (section 7.1). (Owner, 2026-12-03.) |
 | Role Matrix | `/matrix` | In Possession, Out Possession, Goalkeepers | One page with an In / Out / Goalkeepers switch. Filters: role category (columns), position group (players), status, tags, and a "My roles" toggle that shows only preferred roles. The toggle starts on when any role is preferred; with none preferred it is off and points to the Roles page. Goalkeepers mode shows goalkeepers × goalkeeper roles for both phases. |
 | Role Pairs | `/role-pairs` | Role Pairs | "Best fit" picks a position group instead of a hand-set badge. Status and tag filters added. Goalkeepers are left out unless goalkeeper roles are picked. |
 | Player Details | `/player/:uniqueId` | Player Details + Player Editor | Header card as today. The 47 attributes in game layout, each marked exact, range or unknown. Role grid per phase. A settings panel (tags, position group override, status). Delete. Attribute history (issue #44) as a later step. No screenshot refresh. |
@@ -390,8 +390,8 @@ imports: `web/src/calc/`.
   scored only against Goalkeeper roles, and outfield players never are.
 - `confidence(...)`: one number per role fit and derived attribute (D4).
 - Ranks and colour classes from `ScoutingConstants` and the roster view model (personality,
-  playing time, contract, category order) are ported as they are. They are *(from code)*
-  behavior, not yet in BUSINESS-RULES.
+  playing time, contract, category order) are ported in `web/src/calc/scouting.ts` and
+  `categories.ts`, and are now in BUSINESS-RULES section 3 (owner, 2026-12-03).
 
 **Starting confidence formula (D4, decided by the owner 2026-11-29): credit narrow ranges.**
 Each attribute gets a certainty `c`: exact `c = 1`, range `c = 1 − (hi − lo) / 19`, so unknown
@@ -467,7 +467,7 @@ open; Bootstrap was a build aid in FM26, not a preference.
 |---|---|---|
 | Styling | Plain CSS with one file of design variables (palette, spacing, type) and per-component CSS modules, which Vite supports with nothing installed. Native `<dialog>`, `<select>` and checkboxes, styled. No styling library. | Tailwind (major versions need migrations); a component kit such as Mantine (the largest dependency, and the app looks like the kit) |
 | Visual direction | Original dark theme for long sessions beside the game, chosen from mockups (section 7.1) | — |
-| Tables | TanStack Table: headless (logic only, our markup and CSS) for sorting with our own compare rules, name search, column visibility, multi-column sort and a pinned player column. No outside dependencies beyond its own core package. | Hand-written tables (smaller, but later column features would be invented piece by piece); a full data grid such as AG Grid (heavy, its own look, features not needed) |
+| Tables | TanStack Table: headless (logic only, our markup and CSS) for sorting with our own compare rules, name search, column visibility, multi-column sort and a pinned player column. No outside dependencies beyond its own core package. Pinned at `@tanstack/react-table` 8.21.3, which depends only on `@tanstack/table-core` (owner, 2026-12-03). Version 9 also pulls in `@tanstack/react-store`. | Hand-written tables (smaller, but later column features would be invented piece by piece); a full data grid such as AG Grid (heavy, its own look, features not needed) |
 | Routing | React Router | A small hand-written router |
 | State | React context plus one store module for the current save's data | A state library (Zustand): not needed at this size |
 | Firebase | the `firebase` JS SDK (modular imports) | — |
@@ -519,8 +519,11 @@ data/                      the only code that imports Firestore: store, saves, p
 calc/                      section 5 (no Firebase, no React)
 import/                    CSV parsing and conversion (no Firebase, no React)
 pages/                     one folder per page in section 1
-components/                Nav, TagFilter, StatusFilter, RoleMatrixTable, HeatmapCell, AttrValue
+components/                DataTable, PlayerFilters (status and tags), RoleMatrixTable, HeatmapCell, AttrValue
 ```
+
+The column chooser remembers hidden columns per table in the browser's local storage, under
+`fmassman.hiddenColumns.<table>`.
 
 `calc/` and `import/` stay free of Firebase and React so they can be tested as plain functions,
 the role `fmassman.Shared` plays today. Pages never call Firestore directly. They go through

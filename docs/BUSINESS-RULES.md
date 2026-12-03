@@ -54,7 +54,9 @@ the end.
   Anguissa" is André-Franck and Zambo Anguissa. A one-word name such as "Alisson" is all last
   name. *(Owner decision, 2026-12-02)*
 - The export has no in-game date. The owner enters it on import; the field starts blank and the
-  import cannot be saved without it. *(Owner decision, 2026-11-29)*
+  import cannot be saved without it. *(Owner decision, 2026-11-29)* When the date is more than a
+  year before or after the save's last import date, the import asks for confirmation first,
+  because a wrong date cannot be undone in the app. *(Owner decision, 2026-12-03)*
 - The app captures these fields: name, date of birth, height, age, personality, playing time
   (which also tells whether the player is on loan), salary, contract expiry, transfer value, the
   47 attributes, `Unique ID`, `Position` and `Best Pos`. Other columns in an export are ignored
@@ -71,6 +73,9 @@ the end.
   latest are kept. The 47 attributes, ranges included, are also kept for each in-game date, so
   attribute progression can be tracked (issue #44). A second import on the same in-game date
   replaces that date's attributes. *(Owner decision, 2026-11-29)*
+- An import dated before a player's stored in-game date adds that date's attributes to the
+  player's history and adds the chosen tags, but keeps the player's newer profile, attributes and
+  status. The preview marks those players as Older. *(Owner decision, 2026-12-03)*
 - Every player has one status: Roster, Released, Scouted or Scouted Cuts. The four statuses are
   the same in every save. Roster and Scouted are shown by default; Released and Scouted Cuts are
   hidden unless the filter includes them. *(Owner decision, 2026-12-01)*
@@ -164,7 +169,7 @@ The owner wants to try different approaches here before settling on one. *(Owner
   means any tag, so untagged players still show. *(Owner decision, 2026-12-01)*
 - An import can apply one or more of the save's tags to every player in it. This only adds tags;
   it never removes tags a player already has. Choosing no tags is allowed.
-  *(Owner decision, 2026-12-01)*
+  *(Owner decision, 2026-12-01)* No tag starts ticked. *(Owner decision, 2026-12-03)*
 - When shown, Released and Scouted Cuts players are in the danger colour and Scouted players in
   the info colour. *(Owner decision, 2026-12-01)*
 - A tag cannot be deleted while any player has it. *(Owner decision, 2026-12-01)*
@@ -190,8 +195,9 @@ The owner wants to try different approaches here before settling on one. *(Owner
   - Attacking Midfield: AM (C)
   - Wing: AM (L), AM (R)
   - Striker: ST (C)
-- A `Best Pos` not in the list above still imports, with no position group, and the import
-  preview lists it so the owner can set the group by hand. *(Owner decision, 2026-12-02)*
+- A `Best Pos` not in the list above still imports, with no position group. The import preview
+  lists it with a group choice. A group picked there is saved with the import as one the owner
+  set. *(Owner decision, 2026-12-02 and 2026-12-03)*
 
 ## 7. Squad boards
 

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { signInWithGoogle, signOutOfApp, useSession } from './auth/useSession';
 import { StoreProvider, useAppState } from './data/StoreProvider';
+import { ImportPage } from './pages/import/ImportPage';
 import { Placeholder } from './pages/Placeholder';
 import { RolesPage } from './pages/roles/RolesPage';
 import { SavesPage } from './pages/saves/SavesPage';
@@ -23,6 +24,7 @@ const PAGES = [
 
 // The nav pages built so far; the others show a placeholder.
 const BUILT: Partial<Record<(typeof PAGES)[number]['path'], () => ReactNode>> = {
+  '/import': ImportPage,
   '/tags': TagsPage,
   '/roles': RolesPage,
 };

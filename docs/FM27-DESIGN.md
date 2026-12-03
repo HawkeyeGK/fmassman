@@ -97,12 +97,12 @@ interface Player {
   positionList: string[];         // parsed: ["M (R)", "AM (R)", "AM (L)", "ST (C)"]
   isGoalkeeper: boolean;          // positionList includes "GK" (BUSINESS-RULES section 3)
   bestPos: string;                // e.g. "AM (R)"
-  positionGroup: string;          // section 6
+  positionGroup: string | null;   // section 6; null for a Best Pos not in the list
   positionGroupSetByOwner: boolean;
   updatedAt: Timestamp;
 
-  // Current profile, replaced on every import. A field the export does not include keeps
-  // its earlier value (for example Personality, which only the squad export has).
+  // Current profile, replaced on every import. A blank cell keeps the field's earlier value.
+  // Personality is the one field the shortlist export cannot carry.
   gameDate: string;               // ISO, in-game date of the import that last updated the player
   source: 'squad' | 'shortlist';  // which export last updated the player
   age?: number;
@@ -111,7 +111,7 @@ interface Player {
   onLoan?: boolean;               // derived from playing time
   salary?: Money | 'none';        // 'none' = N/A, no professional contract
   contractExpires?: string | 'none';
-  transferValue?: Money;
+  transferValue?: Money | 'notForSale'; // 'notForSale' = "Not for Sale"; sorts above every amount
   attrs: Record<AttrKey, Attr>;   // current values, all 47; keys in section 4
   importId: string;               // the import that last updated the player
 }
@@ -262,13 +262,17 @@ Also:
    API and never uploaded anywhere. Raw exports are not kept (INFRASTRUCTURE, backups).
 3. The file is parsed (D3). A UTF-8 BOM is removed. Rows are split respecting quotes, because
    `Position` (`"M (R), AM (RL), ST (C)"`), `Height` (`"5'10"""`) and Media Handling
-   (`"Evasive, Unflappable"`) contain commas or quotes.
-4. The kind is detected from the headers: a squad export has `Player` and `Personality`, a
-   shortlist export has `Name` and `Recommendation`. Missing required columns (`Unique ID`, the
-   name, `Position`, `Best Pos`, the 47 attributes) stop the import with a list of what is
-   missing.
+   (`"Evasive, Unflappable"`) contain commas or quotes. Only a comma separates fields, and a
+   file with an unclosed quote is refused.
+4. The kind is detected from the headers: a squad export has `Player`, a shortlist export has
+   `Name`. Every captured column is required: `Unique ID`, the name, `Position`, `Best Pos`,
+   `DOB`, `Height`, `Age`, `Playing Time`, `Salary`, `Expires`, `Transfer Value`, the 47
+   attributes, and `Personality` for a squad. If any is missing, the import stops before
+   anything is saved and lists the columns to add to the view (BUSINESS-RULES section 2).
 5. Each row is converted (rules below). A bad row is skipped with its row number and reason;
-   other rows continue.
+   other rows continue. A Unique ID on more than one row skips every row with it. Limits:
+   5,000,000 characters, 10,000 rows, text cells up to 100 characters, and a Unique ID of 1 to
+   20 digits.
 6. The rows are compared with the players already in the store, and a preview shows them as
    new, updated, unchanged or skipped. Updated rows show which fields changed.
 7. The preview also shows each player's status after the import (status rule below). The owner
@@ -301,15 +305,15 @@ in-game date is new for that player.
 | Export column | Stored as | Examples |
 |---|---|---|
 | `Unique ID` | `uniqueId` (string) | `2000281611` |
-| `Player` (squad) or `Name` (shortlist) | `name` | |
+| `Player` (squad) or `Name` (shortlist) | `name`, as given; first and last name are worked out when shown | |
 | `DOB` | ISO date, US month/day/year | `8/8/2007` → `2007-08-08` |
 | `Height` | total inches | `5'10"` → 70 |
 | `Age` | integer | |
 | `Personality` | text | squad only |
-| `Playing Time` | text; `-` → absent | `Regular Starter` |
+| `Playing Time` | text; `-` → absent; `onLoan` is true only for `Out On Loan` | `Regular Starter` |
 | `Salary` | `Money`, or `'none'` for `N/A` | `$23.5K p/a` → 23,500; `$43K - $52.5K p/a` → 43,000-52,500 |
-| `Expires` | ISO date, or `'none'` for `N/A` | `6/30/2027` |
-| `Transfer Value` | `Money`; `$0` is a real value | `$2.5K - $26K`, `$1.2M` → 1,200,000 |
+| `Expires` | ISO date, or `'none'` for `N/A` or blank | `6/30/2027` |
+| `Transfer Value` | `Money`; `$0` is a real value; `Not for Sale` → `'notForSale'` | `$2.5K - $26K`, `$1.2M` → 1,200,000 |
 | `Position` | text plus parsed list | `D/WB (L)` → `D (L)`, `WB (L)` |
 | `Best Pos` | text | `AM (R)` |
 | 47 attributes | `Attr` | `7` → 7; `13-18` → `{lo:13, hi:18}`; `-` → `{lo:1, hi:20}` |
@@ -318,8 +322,8 @@ Ignored: everything else, for example Club, Nation, Media Handling, Media Descri
 Recommendation, Rating, Ability, Potential, Best Role and Player's Interest (BUSINESS-RULES
 section 2).
 
-How `onLoan` is set from Playing Time needs one look at a loaned player's export. FM26 read a
-separate loan flag. That check is part of building the import.
+`onLoan` is true when Playing Time is `Out On Loan`, and false for any other value. The Inf
+column's `Loa` is not used (owner, 2026-12-02).
 
 Attribute keys reuse the names in `roles.json`, so the baseline roles work unchanged:
 
@@ -357,6 +361,7 @@ column for every player, so the goalkeeper-specific lookup goes away.
 **CSV parser (D3, decided by the owner 2026-11-29): Papa Parse.** A mature CSV parser with no
 dependencies of its own that rarely changes, so it suits the yearly upgrade plan. It handles
 quoting, the BOM and odd line endings. Considered and not chosen: a parser written here.
+Pinned at papaparse 5.7.1 and @types/papaparse 5.5.2.
 
 ## 5. Calculation module
 
@@ -435,6 +440,9 @@ category filter on Role Matrix use one vocabulary, and no Positions page or stor
 | Attacking Midfield | AM (C) | attack-midfield |
 | Wing | AM (L), AM (R) | attack-midfield |
 | Striker | ST (C) | attack |
+
+A `Best Pos` not in this table imports with `positionGroup: null`, and the import preview lists
+it so the owner can set the group (owner, 2026-12-02).
 
 This needs a BUSINESS-RULES edit (section 13).
 

@@ -110,8 +110,13 @@
   color: var(--muted);
 }
 
+/* A fixed width keeps the scores in line; a longer name is cut short and shown in full on hover. */
 .roleName {
-  min-width: 11rem;
+  display: inline-block;
+  width: 13rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
 }
 
 .roleScore {

@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-table';
 import { useEffect, useMemo, useState } from 'react';
 import { readHiddenColumns, writeHiddenColumns } from './columnPrefs';
+import { matchesSearch } from './search';
 import styles from './DataTable.module.css';
 
 // A sortable table with name search and a column chooser (docs/FM27-DESIGN.md sections 7 and
@@ -37,7 +38,7 @@ export function DataTable<T>({
   // TanStack's column type varies by value type, so the list is typed loosely.
   columns: ColumnDef<T, any>[];
   rowKey: (row: T) => string;
-  /** The text name search matches, ignoring case. */
+  /** The text name search matches, ignoring accents and capitals. */
   searchOf: (row: T) => string;
   initialSorting: SortingState;
   emptyText: string;
@@ -56,7 +57,7 @@ export function DataTable<T>({
     onSortingChange: setSorting,
     onGlobalFilterChange: setSearch,
     onColumnVisibilityChange: setVisibility,
-    globalFilterFn: (row, _columnId, value: string) => searchOf(row.original).toLowerCase().includes(value.trim().toLowerCase()),
+    globalFilterFn: (row, _columnId, value: string) => matchesSearch(searchOf(row.original), value),
     getRowId: rowKey,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),

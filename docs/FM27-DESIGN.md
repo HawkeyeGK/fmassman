@@ -33,7 +33,7 @@ The step 1 inventory was agreed with the owner on 2026-11-29: every recommendati
 | Player Details | `/player/:uniqueId` | Player Details + Player Editor | Header card as today. The 47 attributes in game layout, each marked exact, range or unknown. Role grid per phase. A settings panel (tags, position group override, status). Delete. Attribute history (issue #44) as a later step. No screenshot refresh. |
 | Import | `/import` | Player Upload | CSV import (section 4). |
 | Saves | `/saves` | new | Create, rename and switch saves. Reached from the current save's name in the header, not the nav, because saves change rarely (owner, 2026-12-02). |
-| Tags | `/tags` | Tags | Tags of the current save. Default, Archived and order. An archived tag stays on its players but is not offered when tagging, filtering or importing. The Rostered switch is removed, because status replaces it (owner, 2026-12-01). |
+| Tags | `/tags` | Tags | Tags of the current save. Default, Archived and order. An archived tag stays on its players but is not offered when tagging, filtering or importing. The Rostered switch is removed, because status replaces it (owner, 2026-12-01). One table with up/down order, the name, Default and Archived ticks, and Delete; every change saved at once. Archiving turns Default off. Delete asks first, and when players have the tag it says how many and offers Archive instead (owner, 2026-12-02). |
 | Player Tags | `/tag-assignments` | Player Tags | Players × tag checkboxes, plus the position group override. |
 | Roles | `/roles` | Roles | As today, plus a Preferred tick on each role (owner, 2026-12-01). An In / Out of possession / Goalkeepers switch, the role list (Preferred tick on each) beside a weights editor, and every change saved at once. Reset asks first, loads the baseline `roles.json` that ships with the app, and keeps the ticks of roles still in it. If the stored roles fail the check, the page offers Reset to repair them, keeping the ticks it can still read (owner, 2026-12-02). |
 | Boards | `/boards`, `/boards/:boardId` | Miro, Miro Callback | Replaced by Squad Boards built into the app (section 12). No Miro connection. |
@@ -155,6 +155,12 @@ Notes:
   the baseline (owner, 2026-12-02). Every change rewrites the whole document after the check in
   `web/src/data/roleConfig.ts`; the rules do not check roles. The last write wins if two tabs
   edit roles at once, which is accepted for one user (owner, 2026-12-02).
+- A tag change writes only the fields it changes, after the check in
+  `web/src/data/tagConfig.ts`; the rules do not check tags. Tag names are unique in a save,
+  checked in the app against the loaded tags. Delete first counts the players with the tag on the
+  server (one aggregate read) and is refused if any have it. The count and the delete are two
+  steps, so a player tagged in another tab between them would keep the deleted tag's id; pages
+  treat an unknown tag id as absent (owner, 2026-12-02).
 - Cosmos-specific rules in CLAUDE.md (partition keys, `[JsonProperty("id")]`) do not apply to
   Firestore. Section 11 lists the CLAUDE.md edits this implies.
 
@@ -732,7 +738,7 @@ interface Board {                 // saves/{saveId}/boards/{boardId}
 - The existing security rule for everything under a save covers boards.
 
 **Open for the build (not blocking).**
-- Tag colours: whether the owner's tags get a colour picked on the Tags page (a field on `Tag`).
+- Tag colours: not in the Tags page (owner, 2026-12-02); can be added later as a field on `Tag`.
 - Derived tags shown on cards, worked out from player data and never stored. Possible now:
   under 21, no contract, contract expiring within a year, playing time. Needs fields not yet
   captured: EU citizen and homegrown (nationality and club history; BUSINESS-RULES, Undecided).

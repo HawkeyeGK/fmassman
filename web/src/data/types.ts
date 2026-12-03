@@ -34,7 +34,7 @@ export interface Player {
   positionList: string[];
   isGoalkeeper: boolean;
   bestPos: string;
-  positionGroup: string;
+  positionGroup: string | null; // null for a Best Pos not in BUSINESS-RULES section 6
   positionGroupSetByOwner: boolean;
   updatedAt: Timestamp;
 
@@ -46,7 +46,7 @@ export interface Player {
   onLoan?: boolean;
   salary?: Money | 'none';
   contractExpires?: string | 'none';
-  transferValue?: Money;
+  transferValue?: Money | 'notForSale'; // "Not for Sale" in the export (owner decision, 2026-12-02)
   attrs: Record<AttrKey, Attr>;
   importId: string;
 }

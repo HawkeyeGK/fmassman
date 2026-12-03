@@ -43,6 +43,16 @@ the end.
   unknown. *(Owner decision, 2026-11-29)*
 - `N/A` for Salary or Expires means the player has no professional contract (for example a youth
   prospect who has not signed one). It is not an unknown. *(Owner decision, 2026-11-29)*
+- A blank Expires means the same as `N/A`: no contract. A Transfer Value of `Not for Sale` is
+  kept as Not for Sale, and when sorting by value it ranks above every amount. A player is on
+  loan when Playing Time is `Out On Loan`; the export's Inf flag `Loa` does not mean on loan.
+  *(Owner decision, 2026-12-02)*
+- A Unique ID on more than one row of a file is ambiguous, so every row with it is skipped.
+  *(Owner decision, 2026-12-02)*
+- A player's name is stored as the export gives it. Where a page needs a first and last name,
+  the first word is the first name and the rest is the last name, so "André-Franck Zambo
+  Anguissa" is André-Franck and Zambo Anguissa. A one-word name such as "Alisson" is all last
+  name. *(Owner decision, 2026-12-02)*
 - The export has no in-game date. The owner enters it on import; the field starts blank and the
   import cannot be saved without it. *(Owner decision, 2026-11-29)*
 - The app captures these fields: name, date of birth, height, age, personality, playing time
@@ -50,10 +60,12 @@ the end.
   47 attributes, `Unique ID`, `Position` and `Best Pos`. Other columns in an export are ignored
   (for example Media Handling and Media Description). Capturing more fields is a future enhancement.
   *(Owner decision, 2026-11-29)*
-- The squad and shortlist views do not carry the same fields; Personality, for example, is only
-  in the squad view. A field an export does not include is left empty, which is different from
-  an unknown attribute, and an import never clears a value an earlier export supplied.
-  *(Owner decision, 2026-11-29)*
+- The owner chooses an export's columns in the game's view. Every field the app captures must be
+  in the export, except Personality, which the shortlist view cannot show. If a column is
+  missing, the import stops without saving anything and names the columns to add to the view
+  before exporting again. A blank cell in a column that is present leaves that field empty, which
+  is different from an unknown attribute, and an import never clears a value an earlier export
+  supplied. *(Owner decision, 2026-12-02)*
 - When an export contains a player already stored, the player's profile values (age, salary,
   value, playing time, personality and the rest) are replaced by the new ones, and only the
   latest are kept. The 47 attributes, ranges included, are also kept for each in-game date, so
@@ -178,6 +190,8 @@ The owner wants to try different approaches here before settling on one. *(Owner
   - Attacking Midfield: AM (C)
   - Wing: AM (L), AM (R)
   - Striker: ST (C)
+- A `Best Pos` not in the list above still imports, with no position group, and the import
+  preview lists it so the owner can set the group by hand. *(Owner decision, 2026-12-02)*
 
 ## 7. Squad boards
 

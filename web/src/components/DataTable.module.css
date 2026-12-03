@@ -1,0 +1,117 @@
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.search {
+  width: 16rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.search:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.chooser {
+  position: relative;
+}
+
+.chooser summary {
+  list-style: none;
+}
+
+.chooser summary::-webkit-details-marker {
+  display: none;
+}
+
+.chooserList {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 0.25rem 1rem;
+  margin-top: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+.chooserList label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.chooserList input {
+  accent-color: var(--accent);
+}
+
+/* The table scrolls sideways inside the page; the first column stays put. */
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table th,
+.table td {
+  padding: 0.25rem 0.75rem 0.25rem 0;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.table th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* Solid, so the pinned column hides what scrolls under it. Halfway between --bg and --surface. */
+.table tbody tr:nth-child(even) td {
+  background: #172034;
+}
+
+.numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th.numeric {
+  text-align: right;
+}
+
+.pinned {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg);
+  padding-left: 0.25rem;
+}
+
+.sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.arrow {
+  display: inline-block;
+  width: 0.9em;
+  font-size: 0.7em;
+}

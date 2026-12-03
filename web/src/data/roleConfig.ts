@@ -1,5 +1,5 @@
 import { GOALKEEPER_ATTRS, OUTFIELD_ATTRS, isAttrKey, type AttrKey } from '../calc/attrs';
-import { GOALKEEPER_CATEGORY, type BaselineRole } from '../calc/roleFit';
+import { GOALKEEPER_CATEGORY, type BaselineRole, type Role } from '../calc/roleFit';
 import baseline from '../calc/roles.json';
 import type { StoredRole } from './types';
 
@@ -21,6 +21,17 @@ export function baselineRoles(): StoredRole[] {
     phase: r.Phase as StoredRole['phase'],
     preferred: false,
     weights: { ...r.Weights } as StoredRole['weights'],
+  }));
+}
+
+/** Stored roles in the shape the role-fit calculation takes. */
+export function toCalcRoles(roles: readonly StoredRole[]): Role[] {
+  return roles.map((r) => ({
+    id: r.id,
+    name: r.name,
+    category: r.category,
+    phase: r.phase,
+    weights: Object.entries(r.weights).filter(([k]) => isAttrKey(k)) as [AttrKey, number][],
   }));
 }
 

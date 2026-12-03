@@ -11,6 +11,7 @@ import {
   rolesProblems,
   setPreferred,
   setWeight,
+  toCalcRoles,
 } from './roleConfig';
 import type { StoredRole } from './types';
 
@@ -35,6 +36,19 @@ describe('baselineRoles', () => {
     const first = baselineRoles();
     first[0]!.weights.Pace = 9;
     expect(baselineRoles()[0]!.weights.Pace).not.toBe(9);
+  });
+});
+
+describe('toCalcRoles', () => {
+  it('toCalcRoles_KeepsTheRoleAndItsWeights', () => {
+    expect(toCalcRoles([striker])).toEqual([
+      { id: 'ip-st', name: 'Poacher', category: 'Striker', phase: 'InPossession', weights: [['Finishing', 3], ['Pace', 2]] },
+    ]);
+  });
+
+  it('toCalcRoles_DropsAWeightOnAnUnknownAttribute', () => {
+    const odd = { ...striker, weights: { ...striker.weights, Sprinting: 4 } as StoredRole['weights'] };
+    expect(toCalcRoles([odd])[0]!.weights).toEqual([['Finishing', 3], ['Pace', 2]]);
   });
 });
 

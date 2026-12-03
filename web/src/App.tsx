@@ -5,6 +5,7 @@ import { StoreProvider, useAppState } from './data/StoreProvider';
 import { ImportPage } from './pages/import/ImportPage';
 import { Placeholder } from './pages/Placeholder';
 import { RolesPage } from './pages/roles/RolesPage';
+import { RosterPage } from './pages/roster/RosterPage';
 import { SavesPage } from './pages/saves/SavesPage';
 import { TagsPage } from './pages/tags/TagsPage';
 
@@ -24,6 +25,7 @@ const PAGES = [
 
 // The nav pages built so far; the others show a placeholder.
 const BUILT: Partial<Record<(typeof PAGES)[number]['path'], () => ReactNode>> = {
+  '/': RosterPage,
   '/import': ImportPage,
   '/tags': TagsPage,
   '/roles': RolesPage,

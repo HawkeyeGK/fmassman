@@ -1,6 +1,8 @@
 import { doc, setDoc } from 'firebase/firestore';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { firebase } from './firebase';
+import { planImport } from './importPlan';
+import { newImportId } from './imports';
 import { writePlayer } from './players';
 import { baselineRoles, setPreferred, setWeight } from './roleConfig';
 import { createSave } from './saves';
@@ -447,5 +449,69 @@ describe('store tags', () => {
 
     await expect(store.deleteTag(id)).rejects.toThrow('1 player has this tag');
     expect(store.getState().tags?.map((t) => t.id)).toEqual([id]);
+  });
+});
+
+describe('store import', () => {
+  async function startWithSave() {
+    const save = await createSave('A');
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+    return { save, store };
+  }
+
+  function planFor(store: ReturnType<typeof createAppStore>, saveId: string, gameDate: string) {
+    const p = testPlayer('7');
+    const row = { uniqueId: p.uniqueId, name: p.name, positions: p.positions, positionList: p.positionList, isGoalkeeper: false, bestPos: p.bestPos, positionGroup: 'Wing', attrs: p.attrs };
+    return planImport({
+      kind: 'squad',
+      players: [row],
+      skipped: [],
+      existing: store.getState().players ?? new Map(),
+      gameDate,
+      tagIds: [],
+      importId: newImportId(saveId),
+    });
+  }
+
+  it('importPlayers_WritesThenReloadsPlayersAndTheSave', async () => {
+    const { save, store } = await startWithSave();
+    await store.importPlayers(save.id, planFor(store, save.id, '2026-09-01'), 'squad.csv');
+
+    const state = store.getState();
+    expect([...(state.players?.keys() ?? [])]).toEqual(['7']);
+    expect(state.status).toBe('ready');
+    const listed = state.saves?.find((s) => s.id === save.id);
+    expect(listed?.lastGameDate).toBe('2026-09-01');
+    expect(typeof listed?.lastImportAt?.toMillis()).toBe('number');
+  });
+
+  it('importPlayers_KeepsTheLaterGameDate_WhenTheImportIsOlder', async () => {
+    const { save, store } = await startWithSave();
+    await store.importPlayers(save.id, planFor(store, save.id, '2026-10-01'), 'a.csv');
+    await store.importPlayers(save.id, planFor(store, save.id, '2026-08-01'), 'b.csv');
+    expect(store.getState().saves?.find((s) => s.id === save.id)?.lastGameDate).toBe('2026-10-01');
+  });
+
+  it('importPlayers_ReadsThePlayersAgain_WhenTheSaveFails', async () => {
+    const { save, store } = await startWithSave();
+    await writePlayer(save.id, testPlayer('8')); // written behind the store's back
+    const plan = planFor(store, save.id, '2026-09-01');
+    const bad = { ...plan, rows: plan.rows.map((r) => ({ ...r, write: { ...r.write!, status: 'loaned' as never } })) };
+
+    await expect(store.importPlayers(save.id, bad, 'bad.csv')).rejects.toThrow('Player 7 was not saved');
+    expect([...(store.getState().players?.keys() ?? [])]).toEqual(['8']);
+  });
+
+  it('importPlayers_IsRefused_WhenTheSaveIsNotCurrent', async () => {
+    const { save, store } = await startWithSave();
+    const other = await store.createSave('B');
+    const plan = planFor(store, other.id, '2026-09-01');
+    await expect(store.importPlayers(other.id, plan, 'x.csv')).rejects.toThrow(
+      'The save was switched, so the import was not saved.',
+    );
+    await store.reloadPlayers();
+    expect(store.getState().players?.size).toBe(0);
+    expect(store.getState().currentSaveId).toBe(save.id);
   });
 });

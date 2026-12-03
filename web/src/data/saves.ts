@@ -25,6 +25,13 @@ export async function listSaves(): Promise<SaveWithId[]> {
   return saves.sort((a, b) => (a.createdAt?.toMillis() ?? 0) - (b.createdAt?.toMillis() ?? 0));
 }
 
+/** One save as stored. One read. */
+export async function loadSave(saveId: string): Promise<SaveWithId> {
+  const snap = await getDoc(doc(firebase().db, 'saves', saveId));
+  if (!snap.exists()) throw new Error('That save does not exist.');
+  return { ...(snap.data() as Save), id: saveId };
+}
+
 /** Creates a save and returns it as stored, with the server's createdAt. */
 export async function createSave(rawName: string): Promise<SaveWithId> {
   const name = requireName(rawName);

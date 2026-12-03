@@ -94,5 +94,6 @@ export interface ImportRecord {
   added: number;
   updated: number;
   unchanged: number;
+  older: number; // dated before the players' stored data: history and tags only (owner decision, 2026-12-03)
   skipped: { row: number; reason: string }[];
 }

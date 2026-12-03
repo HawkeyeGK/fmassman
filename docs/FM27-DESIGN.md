@@ -131,7 +131,8 @@ interface RolesConfig {           // config/roles
 
 interface ImportRecord {
   at: Timestamp; gameDate: string; fileName: string; kind: 'squad' | 'shortlist';
-  added: number; updated: number; unchanged: number; skipped: { row: number; reason: string }[];
+  added: number; updated: number; unchanged: number; older: number;
+  skipped: { row: number; reason: string }[];
 }
 ```
 
@@ -273,12 +274,21 @@ Also:
    other rows continue. A Unique ID on more than one row skips every row with it. Limits:
    5,000,000 characters, 10,000 rows, text cells up to 100 characters, and a Unique ID of 1 to
    20 digits.
-6. The rows are compared with the players already in the store, and a preview shows them as
-   new, updated, unchanged or skipped. Updated rows show which fields changed.
-7. The preview also shows each player's status after the import (status rule below). The owner
-   can pick any of the save's active tags to add to everyone in the file, or none, and saves.
-8. The writes go in batches of up to 500 operations. The import record is written last. The
-   store reloads, and the page shows the counts with links to the players.
+6. The rows are compared with the players already in the store, and a preview shows a counts
+   line, filter pills (All, New, Updated, Unchanged, Older, Skipped) and one table: Change,
+   Player, Best Pos, Group, Status, Details. Updated rows list the changed fields. Older rows are
+   dated before the player's stored date (BUSINESS-RULES section 2). A player whose `Best Pos`
+   has no group gets a group choice (owner, 2026-12-03).
+7. The preview shows each player's status before and after the import (status rule below). The
+   owner can pick any of the save's active tags to add to everyone in the file, or none; none
+   starts ticked. On saving, a date more than a year from the save's `lastGameDate` asks for
+   confirmation first.
+8. Every player is checked before anything is written (`web/src/data/imports.ts`). The writes go
+   in batches of up to 500 operations, and a player's record and history entry always share a
+   batch. The import record and the save's `lastImportAt` and `lastGameDate` are written last;
+   `lastGameDate` never moves back. The store re-reads the save and its players, even after a
+   failure, and the page shows the counts with links to the players. Batches are not atomic
+   together: after a failure, importing the same file with the same date again completes it.
 
 Status rule (BUSINESS-RULES section 2): every player in a squad export becomes `roster`, which
 is how a signed or returning player changes status. In a shortlist export, new players and
@@ -295,10 +305,12 @@ exporter folder through the File System Access API (Chrome and Edge only, with r
 permission prompts, for a monthly task); and a Cloud Storage drop folder (a new service, and the
 file still has to get from the home machine to the bucket).
 
-"Unchanged" means every captured field equals what the player record already holds. Those
-players get no write, except a status or tag change. If only profile fields changed, only the
-player record is written. The history record is written when the attributes changed or the
-in-game date is new for that player.
+"Unchanged" means every captured field equals what the player record already holds. A status or
+tag change makes the player Updated. An unchanged player on the same date gets no write. On a
+later date its record is still written, so its `gameDate` moves forward; otherwise a later import
+of a date in between would count as newer than the player's data (2026-12-03). The history entry
+is written when the attributes changed or the date is later than the player's. An Older row
+writes only that date's history entry, plus the player record when tags are added.
 
 ### Field conversion
 

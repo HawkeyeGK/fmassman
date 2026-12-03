@@ -1,7 +1,8 @@
 // The order role categories are listed in, ported as it is from ScoutingConstants in the
 // previous version (docs/FM27-DESIGN.md section 5).
 
-const CATEGORY_ORDER: readonly string[] = [
+// The position groups are the same ten (BUSINESS-RULES section 6).
+export const CATEGORY_ORDER: readonly string[] = [
   'Goalkeeper', 'Center Back', 'Full Back', 'Wing Back', 'Defensive Midfield', 'Central Midfield',
   'Attacking Midfield', 'Outside Midfield', 'Wing', 'Striker',
 ];

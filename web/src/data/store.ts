@@ -1,3 +1,5 @@
+import type { ImportPlan } from './importPlan';
+import { saveImport } from './imports';
 import { loadPlayers, writePlayer } from './players';
 import { readablePreferred, resetToBaseline } from './roleConfig';
 import { InvalidStoredRolesError, loadRoles, loadStoredRolesUnchecked, saveRoles } from './roles';
@@ -49,6 +51,11 @@ export interface AppStore {
   renameSave(saveId: string, name: string): Promise<void>;
   reloadPlayers(): Promise<void>;
   putPlayer(player: PlayerInput): Promise<void>;
+  /**
+   * Saves an import planned for the given save, then reads the save and its players again.
+   * Refused when that save is no longer the current one.
+   */
+  importPlayers(saveId: string, plan: ImportPlan, fileName: string): Promise<void>;
   /** Tag edits for the current save. They run one at a time, each on the tags the earlier ones left. */
   addTag(name: string): Promise<void>;
   renameTag(tagId: string, name: string): Promise<void>;
@@ -252,6 +259,26 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
       const next = new Map(state.players);
       next.set(stored.uniqueId, stored);
       set({ players: next });
+    },
+
+    async importPlayers(saveId, plan, fileName) {
+      if (saveId !== state.currentSaveId) throw new Error('The save was switched, so the import was not saved.');
+      const lastGameDate = state.saves?.find((s) => s.id === saveId)?.lastGameDate;
+      try {
+        await saveImport(saveId, plan, fileName, lastGameDate);
+      } finally {
+        // Read again even after a failure, since some batches may already be written and the
+        // next preview must be planned against what is stored. Neither read hides the import's
+        // own error: loadCurrentPlayers reports its failures in the state, and a failed save read
+        // keeps the listed save as it was.
+        if (saveId === state.currentSaveId) await loadCurrentPlayers(saveId);
+        try {
+          const stored = await saves.loadSave(saveId);
+          set({ saves: (state.saves ?? []).map((s) => (s.id === saveId ? stored : s)) });
+        } catch {
+          // The list keeps its earlier copy of the save; the next app start reads it again.
+        }
+      }
     },
 
     addTag(name) {

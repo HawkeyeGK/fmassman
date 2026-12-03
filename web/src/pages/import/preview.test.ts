@@ -35,7 +35,7 @@ describe('preview', () => {
     const rows = previewRows(plan, 'all');
     expect(rows.map((r) => r.key)).toEqual(['1', '2', '3', '4', 'row-7']);
     expect(rows[1]?.details).toBe('Age, 3 attributes');
-    expect(rows[3]?.details).toBe('Older than the stored data: history and tags only. Tags');
+    expect(rows[3]?.details).toBe('Older than the stored data: history and tags only.');
     expect(rows[4]).toMatchObject({ change: 'Skipped', name: 'Row 7', details: 'Unique ID is blank', row: null });
   });
 
@@ -74,6 +74,8 @@ describe('preview', () => {
   it('showDate_WritesTheDayMonthAndYear', () => {
     expect(showDate('2027-01-15')).toBe('15 Jan 2027');
     expect(showDate('2026-12-31')).toBe('31 Dec 2026');
+    // Regression: Chrome's en-GB short month for September is "Sept".
+    expect(showDate('2026-09-01')).toBe('1 Sep 2026');
   });
 
   it('statusText_ShowsAChangeWithAnArrow', () => {

@@ -110,6 +110,10 @@
   padding: 0.25rem 1rem 0.25rem 0;
 }
 
+.table a {
+  color: var(--accent);
+}
+
 .reason {
   color: var(--danger);
 }

@@ -33,11 +33,9 @@ export interface PreviewRow {
 }
 
 function details(row: PlannedRow): string {
-  const changed = row.changed.join(', ');
-  if (row.change !== 'older') return changed;
-  return changed === ''
-    ? 'Older than the stored data: history only.'
-    : `Older than the stored data: history and tags only. ${changed}`;
+  if (row.change !== 'older') return row.changed.join(', ');
+  // An older row changes nothing but tags, so the text already says whether tags were added.
+  return row.changed.length === 0 ? 'Older than the stored data: history only.' : 'Older than the stored data: history and tags only.';
 }
 
 /** The table's rows for a filter: players in file order, then skipped rows. */
@@ -74,10 +72,12 @@ export function dateLooksWrong(gameDate: string, lastGameDate: string | undefine
   return gameDate > shiftYears(lastGameDate, 1) || gameDate < shiftYears(lastGameDate, -1);
 }
 
-/** An ISO date as the page shows it, for example "15 Jan 2027". Read as UTC, so no time zone shifts it. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** An ISO date as the page shows it, for example "15 Jan 2027". Built from the text, so no time zone or browser locale changes it. */
 export function showDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
-  return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return `${d} ${MONTHS[m! - 1]} ${y}`;
 }
 
 /** The status after the import, with the one before it when it changes. */

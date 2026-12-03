@@ -1,7 +1,7 @@
 import { derived, totalAttributes, type Derived, type Total } from '../../calc/derived';
 import { roleFits, type Role } from '../../calc/roleFit';
 import type { Score } from '../../calc/score';
-import { splitName } from '../../calc/names';
+import { sortName } from '../../components/playerNames';
 import type { Money, Player } from '../../data/types';
 
 // One Roster row per player: what the table shows and sorts by (docs/FM27-DESIGN.md section 1;
@@ -18,7 +18,6 @@ export interface BestRole {
 export interface RosterRow {
   player: Player;
   sortName: string;
-  groupCode: string | null;
   value: string;
   valueSort: number;
   salary: string;
@@ -30,24 +29,6 @@ export interface RosterRow {
   total: Total;
   bestIn: BestRole | null;
   bestOut: BestRole | null;
-}
-
-const GROUP_CODES: Record<string, string> = {
-  Goalkeeper: 'GK',
-  'Center Back': 'CB',
-  'Full Back': 'FB',
-  'Wing Back': 'WB',
-  'Defensive Midfield': 'DM',
-  'Central Midfield': 'CM',
-  'Outside Midfield': 'OM',
-  'Attacking Midfield': 'AM',
-  Wing: 'W',
-  Striker: 'ST',
-};
-
-/** The badge code for a position group, or null for no group or one not in the list. */
-export function groupCode(group: string | null): string | null {
-  return group === null ? null : (GROUP_CODES[group] ?? null);
 }
 
 function trimmed(n: number, decimals: number): string {
@@ -75,19 +56,6 @@ export function valueSortKey(money: Money | 'none' | 'notForSale' | undefined): 
   if (money === 'notForSale') return Number.POSITIVE_INFINITY;
   if (money === 'none') return -1;
   return money.hi;
-}
-
-/** "last, first" in lower case, so the table sorts by last name (BUSINESS-RULES section 2). */
-export function sortName(name: string): string {
-  const { first, last } = splitName(name);
-  return (first === '' ? last : `${last}, ${first}`).toLowerCase();
-}
-
-const NAME_ORDER = new Intl.Collator('en', { sensitivity: 'base' });
-
-/** Compares sort names alphabetically, ignoring accents and capitals, so "Ødegaard" sorts with the Os. */
-export function compareNames(a: string, b: string): number {
-  return NAME_ORDER.compare(a, b);
 }
 
 /** An ISO date in the game's US format, for example 6/30/2029. Read from the text, so no time zone shifts it. */
@@ -129,7 +97,6 @@ export function rosterRow(
   return {
     player,
     sortName: sortName(player.name),
-    groupCode: groupCode(player.positionGroup),
     value: moneyText(player.transferValue),
     valueSort: valueSortKey(player.transferValue),
     salary: moneyText(player.salary),

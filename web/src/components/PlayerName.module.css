@@ -1,0 +1,58 @@
+.nameCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.name {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.name:hover {
+  text-decoration: underline;
+}
+
+/* BUSINESS-RULES section 5: Scouted in the info colour, Released and Scouted Cuts in danger. */
+.scouted {
+  color: var(--info);
+}
+
+.cut {
+  color: var(--danger);
+}
+
+/* Position group badges, one colour family per area of the pitch (FM27-DESIGN section 6). */
+.badge {
+  padding: 0 0.4rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.groupGK {
+  background: #f59e0b;
+}
+
+.groupCB,
+.groupFB,
+.groupWB {
+  background: #60a5fa;
+}
+
+.groupDM,
+.groupCM,
+.groupOM {
+  background: #4ade80;
+}
+
+.groupAM,
+.groupW {
+  background: #c084fc;
+}
+
+.groupST {
+  background: #f87171;
+}

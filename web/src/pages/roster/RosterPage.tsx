@@ -6,10 +6,11 @@ import { plusMinus, type Score } from '../../calc/score';
 import { DataTable } from '../../components/DataTable';
 import { initialFilter, matchesFilter, type PlayerFilter } from '../../components/playerFilter';
 import { PlayerFilters } from '../../components/PlayerFilters';
+import { PlayerName } from '../../components/PlayerName';
+import { compareNames } from '../../components/playerNames';
 import { toCalcRoles } from '../../data/roleConfig';
 import { useAppState } from '../../data/StoreProvider';
-import type { PlayerStatus } from '../../data/types';
-import { compareNames, rosterRow, type BestRole, type RosterRow } from './rosterRows';
+import { rosterRow, type BestRole, type RosterRow } from './rosterRows';
 import styles from './RosterPage.module.css';
 
 // The current save's players with their derived attributes, total attributes and best roles
@@ -20,12 +21,6 @@ const TIER_CLASS: Record<Tier, string> = {
   elite: styles.elite!,
   strong: styles.strong!,
   warn: styles.warn!,
-};
-
-const NAME_CLASS: Partial<Record<PlayerStatus, string>> = {
-  scouted: styles.scouted,
-  released: styles.cut,
-  scoutedCuts: styles.cut,
 };
 
 /** A score with a fixed slot for "±n", empty when the score is exact (FM27-DESIGN section 7.1). */
@@ -73,21 +68,7 @@ const COLUMNS = [
     id: 'name',
     header: 'Name',
     sortingFn: (a, b) => compareNames(a.original.sortName, b.original.sortName),
-    cell: (c) => {
-      const { player, groupCode } = c.row.original;
-      return (
-        <span className={styles.nameCell}>
-          <Link to={`/player/${encodeURIComponent(player.uniqueId)}`} className={`${styles.name} ${NAME_CLASS[player.status] ?? ''}`}>
-            {player.name}
-          </Link>
-          {groupCode && (
-            <span className={`${styles.badge} ${styles[`group${groupCode}`] ?? ''}`} title={player.positionGroup ?? undefined}>
-              {groupCode}
-            </span>
-          )}
-        </span>
-      );
-    },
+    cell: (c) => <PlayerName player={c.row.original.player} />,
   }),
   col.accessor((r) => r.player.age ?? -1, {
     id: 'age',

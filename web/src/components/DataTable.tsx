@@ -13,14 +13,17 @@ import { readHiddenColumns, writeHiddenColumns } from './columnPrefs';
 import { matchesSearch } from './search';
 import styles from './DataTable.module.css';
 
-// A sortable table with name search and a column chooser (docs/FM27-DESIGN.md sections 7 and
-// 7.1), built on TanStack Table, which handles the logic; the markup and CSS are ours. The first
-// column stays pinned on the left and cannot be hidden.
+// A sortable table with name search and an optional column chooser (docs/FM27-DESIGN.md sections
+// 7 and 7.1), built on TanStack Table, which handles the logic; the markup and CSS are ours. The
+// first column stays pinned on the left and cannot be hidden. Heatmap columns are drawn as one
+// solid block.
 
 declare module '@tanstack/react-table' {
   interface ColumnMeta<TData, TValue> {
     /** Right-aligned with tabular figures. */
     numeric?: boolean;
+    /** A heatmap column: cells of one size, no gaps, painted with this colour (FM27-DESIGN section 7.1). */
+    heat?: (row: TData) => string | undefined;
   }
 }
 
@@ -32,7 +35,9 @@ export function DataTable<T>({
   searchOf,
   initialSorting,
   emptyText,
+  columnChooser = true,
 }: {
+  /** Names the table; the column chooser remembers its hidden columns under it. */
   tableId: string;
   rows: readonly T[];
   // TanStack's column type varies by value type, so the list is typed loosely.
@@ -42,12 +47,14 @@ export function DataTable<T>({
   searchOf: (row: T) => string;
   initialSorting: SortingState;
   emptyText: string;
+  /** Offer the column chooser; without it every column shows. */
+  columnChooser?: boolean;
 }) {
   const columnIds = useMemo(() => columns.map((c) => c.id!), [columns]);
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
   const [search, setSearch] = useState('');
   const [visibility, setVisibility] = useState<VisibilityState>(() =>
-    Object.fromEntries(readHiddenColumns(localStorage, tableId, columnIds).map((id) => [id, false])),
+    columnChooser ? Object.fromEntries(readHiddenColumns(localStorage, tableId, columnIds).map((id) => [id, false])) : {},
   );
 
   const table = useReactTable({
@@ -67,8 +74,8 @@ export function DataTable<T>({
 
   // The choice is remembered after it is shown, so a storage failure never breaks the page.
   useEffect(() => {
-    writeHiddenColumns(localStorage, tableId, Object.keys(visibility).filter((id) => visibility[id] === false));
-  }, [tableId, visibility]);
+    if (columnChooser) writeHiddenColumns(localStorage, tableId, Object.keys(visibility).filter((id) => visibility[id] === false));
+  }, [columnChooser, tableId, visibility]);
 
   const shown = table.getRowModel().rows;
   const hideable = table.getAllLeafColumns().slice(1);
@@ -84,17 +91,19 @@ export function DataTable<T>({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <details className={styles.chooser}>
-          <summary className="pill">Columns</summary>
-          <div className={styles.chooserList}>
-            {hideable.map((c) => (
-              <label key={c.id}>
-                <input type="checkbox" checked={c.getIsVisible()} onChange={c.getToggleVisibilityHandler()} />
-                {typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id}
-              </label>
-            ))}
-          </div>
-        </details>
+        {columnChooser && (
+          <details className={styles.chooser}>
+            <summary className="pill">Columns</summary>
+            <div className={styles.chooserList}>
+              {hideable.map((c) => (
+                <label key={c.id}>
+                  <input type="checkbox" checked={c.getIsVisible()} onChange={c.getToggleVisibilityHandler()} />
+                  {typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id}
+                </label>
+              ))}
+            </div>
+          </details>
+        )}
         <span className="muted">
           {shown.length} of {rows.length}
         </span>
@@ -111,7 +120,7 @@ export function DataTable<T>({
                     <th
                       key={h.id}
                       scope="col"
-                      className={`${i === 0 ? styles.pinned : ''} ${h.column.columnDef.meta?.numeric ? styles.numeric : ''}`}
+                      className={`${i === 0 ? styles.pinned : ''} ${h.column.columnDef.meta?.numeric ? styles.numeric : ''} ${h.column.columnDef.meta?.heat ? styles.heatHead : ''}`}
                       aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
                     >
                       <button type="button" className={styles.sort} onClick={h.column.getToggleSortingHandler()}>
@@ -129,14 +138,19 @@ export function DataTable<T>({
           <tbody>
             {shown.map((r) => (
               <tr key={r.id}>
-                {r.getVisibleCells().map((cell, i) => (
-                  <td
-                    key={cell.id}
-                    className={`${i === 0 ? styles.pinned : ''} ${cell.column.columnDef.meta?.numeric ? styles.numeric : ''}`}
-                  >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
-                ))}
+                {r.getVisibleCells().map((cell, i) => {
+                  const meta = cell.column.columnDef.meta;
+                  const heat = meta?.heat?.(r.original);
+                  return (
+                    <td
+                      key={cell.id}
+                      className={`${i === 0 ? styles.pinned : ''} ${meta?.numeric ? styles.numeric : ''} ${meta?.heat ? styles.heat : ''}`}
+                      style={heat ? { background: heat } : undefined}
+                    >
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>

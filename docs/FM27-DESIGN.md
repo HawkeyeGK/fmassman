@@ -28,7 +28,7 @@ The step 1 inventory was agreed with the owner on 2026-11-29: every recommendati
 | Page | Route | From FM26 | Notes |
 |---|---|---|---|
 | Roster | `/` | Home | The current save's name in the header. Status filter (Roster, Released, Scouted, Scouted Cuts; starts on Roster and Scouted) plus tag filter. Columns: Name with a position group badge, Age, Personality, Playing time (with a Loan badge), Value (the range, one amount or Not for Sale, sorted by the top of the range), Salary per year, Expires, the seven derived attributes, TA, Best in and Best out (preferred roles; BUSINESS-RULES section 4). Sorted by last name; every player on one page; name search and a column chooser remembered in the browser. A score built on ranges or unknowns shows "±" (section 7.1). (Owner, 2026-12-03.) |
-| Role Matrix | `/matrix` | In Possession, Out Possession, Goalkeepers | One page with an In / Out / Goalkeepers switch. Filters: role category (columns), position group (players), status, tags, and a "My roles" toggle that shows only preferred roles. The toggle starts on when any role is preferred; with none preferred it is off and points to the Roles page. Goalkeepers mode shows goalkeepers × goalkeeper roles for both phases. |
+| Role Matrix | `/matrix` | In Possession, Out Possession, Goalkeepers | One page with an In / Out / Goalkeepers switch. Filters: role category (columns), position group (players), status, tags, and a "My roles" toggle that shows only preferred roles. The toggle starts on when any role is preferred; with none preferred it is off and points to the Roles page. Goalkeepers mode shows goalkeepers × goalkeeper roles for both phases. The category filter ("Roles") picks the columns and the position group filter ("Players") picks the rows, independently; both start on All and are hidden in Goalkeepers mode. Name search and a pinned player column, no column chooser. Sorted by last name; any role column sorts high to low first. (Owner, 2026-12-03.) |
 | Role Pairs | `/role-pairs` | Role Pairs | "Best fit" picks a position group instead of a hand-set badge. Status and tag filters added. Goalkeepers are left out unless goalkeeper roles are picked. |
 | Player Details | `/player/:uniqueId` | Player Details + Player Editor | Header card as today. The 47 attributes in game layout, each marked exact, range or unknown. Role grid per phase. A settings panel (tags, position group override, status). Delete. Attribute history (issue #44) as a later step. No screenshot refresh. |
 | Import | `/import` | Player Upload | CSV import (section 4). |
@@ -493,12 +493,16 @@ Chosen from three rounds of mockups ("Pitchside", version 3, with the changes be
   possible swing (section 5, D4), rounded to a whole number.
 - **Uncertainty, heatmaps.** A cell built on ranges or unknowns shows the score range (for
   example `36–54`) instead of a single score. Colour and sorting use the calculated score. The
-  range itself marks the cell, so there is no extra border or fading.
+  range itself marks the cell, so there is no extra border or fading. A range whose ends round to
+  the same whole number shows the score instead.
 - **Heatmap.** Red (weak) to green (strong), scaled to the players shown, as in FM26 (including
   its minimum spread of 15 points), with colours softened for the dark background. The heatmap
   is one solid block: every cell the same width and height, no gaps and no rounded corners, so
   no outlier is missed because its cell is smaller. Considered and not chosen: a one-colour teal
-  scale.
+  scale. The scale keeps FM26's cubic curve, so only the best scores turn green, at 50%
+  saturation and 30% lightness instead of FM26's 70% and 35% (`web/src/calc/heatmap.ts`). "The
+  players shown" means after the status, tag and group filters, not the name search, so colours
+  do not shift while typing (owner, 2026-12-03).
 - **Player Details attributes.** Exact values in white, ranges as the range only in grey (for
   example `13–18`), unknowns as a muted dash. The derived value used in calculations is never
   shown.
@@ -519,7 +523,7 @@ data/                      the only code that imports Firestore: store, saves, p
 calc/                      section 5 (no Firebase, no React)
 import/                    CSV parsing and conversion (no Firebase, no React)
 pages/                     one folder per page in section 1
-components/                DataTable, PlayerFilters (status and tags), RoleMatrixTable, HeatmapCell, AttrValue
+components/                DataTable (with heatmap columns), PlayerFilters (status and tags), PlayerName, AttrValue
 ```
 
 The column chooser remembers hidden columns per table in the browser's local storage, under

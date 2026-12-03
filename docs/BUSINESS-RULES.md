@@ -144,6 +144,9 @@ The owner wants to try different approaches here before settling on one. *(Owner
 - A tag can be a default filter and can be archived. It has a display order. An archived tag
   stays on its players but is no longer offered when tagging or filtering.
   *(Owner decision, 2026-12-01)*
+- Tag names are unique within a save, ignoring capitals and spaces. An archived tag cannot be a
+  default, so archiving a tag turns Default off. When a tag cannot be deleted because players
+  have it, the app offers to archive it instead. *(Owner decision, 2026-12-02)*
 - Pages filter by status and by tags. The status filter starts on Roster and Scouted. The tag
   filter starts on the default tags, or on none if no tag is a default, and no tags selected
   means any tag, so untagged players still show. *(Owner decision, 2026-12-01)*

@@ -5,6 +5,7 @@ import { StoreProvider, useAppState } from './data/StoreProvider';
 import { Placeholder } from './pages/Placeholder';
 import { RolesPage } from './pages/roles/RolesPage';
 import { SavesPage } from './pages/saves/SavesPage';
+import { TagsPage } from './pages/tags/TagsPage';
 
 // The pages agreed in docs/FM27-DESIGN.md section 1. Each is built in its own feature PR
 // (cutover step 7); until then it shows a placeholder. Saves is reached from the current save's
@@ -22,6 +23,7 @@ const PAGES = [
 
 // The nav pages built so far; the others show a placeholder.
 const BUILT: Partial<Record<(typeof PAGES)[number]['path'], () => ReactNode>> = {
+  '/tags': TagsPage,
   '/roles': RolesPage,
 };
 

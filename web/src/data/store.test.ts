@@ -5,6 +5,7 @@ import { writePlayer } from './players';
 import { baselineRoles, setPreferred, setWeight } from './roleConfig';
 import { createSave } from './saves';
 import { CURRENT_SAVE_KEY, createAppStore } from './store';
+import { createTag, loadTags } from './tags';
 import { clearFirestore, memoryStorage, signInAs, signOutTestUser } from './testing/emulator';
 import { testPlayer } from './testing/fixtures';
 
@@ -297,5 +298,154 @@ describe('store roles', () => {
     const after = store.getState().roles!.find((r) => r.id === id)!;
     expect(after.preferred).toBe(true);
     expect(after.weights).toEqual(baselineRoles()[0]!.weights);
+  });
+});
+
+describe('store tags', () => {
+  function tagInput(name: string, order: number) {
+    return { name, isDefault: false, isArchived: false, order };
+  }
+
+  async function startWithSave() {
+    const save = await createSave('A');
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+    return { save, store };
+  }
+
+  it('start_LoadsTheCurrentSavesTags', async () => {
+    const save = await createSave('A');
+    const tag = await createTag(save.id, tagInput('First Team', 0));
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+
+    expect(store.getState().tags).toEqual([tag]);
+  });
+
+  it('start_LeavesTagsNull_WhenNoSaveSelected', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    expect(store.getState().tags).toBeNull();
+  });
+
+  it('selectSave_LoadsThatSavesTags', async () => {
+    const a = await createSave('A');
+    const b = await createSave('B');
+    await createTag(a.id, tagInput('In A', 0));
+    const inB = await createTag(b.id, tagInput('In B', 0));
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: a.id }));
+    await store.start();
+
+    await store.selectSave(b.id);
+    expect(store.getState().tags).toEqual([inB]);
+  });
+
+  it('addTag_WritesAndAddsAtTheEnd', async () => {
+    const { save, store } = await startWithSave();
+    await store.addTag('First Team');
+    await store.addTag(' Loans ');
+
+    expect(store.getState().tags?.map((t) => [t.name, t.order])).toEqual([
+      ['First Team', 0],
+      ['Loans', 1],
+    ]);
+    expect(await loadTags(save.id)).toEqual(store.getState().tags);
+  });
+
+  it('addTag_Throws_WhenNameTaken', async () => {
+    const { save, store } = await startWithSave();
+    await store.addTag('Loans');
+    await expect(store.addTag('LOANS')).rejects.toThrow('There is already a tag called Loans.');
+    expect(await loadTags(save.id)).toHaveLength(1);
+  });
+
+  it('addTag_Throws_WhenNoSaveSelected', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    await expect(store.addTag('Loans')).rejects.toThrow('No save is selected.');
+  });
+
+  it('renameTag_WritesAndUpdatesTheStore', async () => {
+    const { save, store } = await startWithSave();
+    await store.addTag('Loans');
+    const id = store.getState().tags![0]!.id;
+
+    await store.renameTag(id, 'Loaned out');
+    expect(store.getState().tags?.[0]?.name).toBe('Loaned out');
+    expect((await loadTags(save.id))[0]?.name).toBe('Loaned out');
+  });
+
+  it('setTagArchived_TurnsDefaultOff', async () => {
+    const { save, store } = await startWithSave();
+    await store.addTag('Loans');
+    const id = store.getState().tags![0]!.id;
+    await store.setTagDefault(id, true);
+
+    await store.setTagArchived(id, true);
+    expect(store.getState().tags?.[0]).toMatchObject({ isArchived: true, isDefault: false });
+    expect((await loadTags(save.id))[0]).toMatchObject({ isArchived: true, isDefault: false });
+  });
+
+  it('setTagDefault_Throws_WhenArchived', async () => {
+    const { store } = await startWithSave();
+    await store.addTag('Loans');
+    const id = store.getState().tags![0]!.id;
+    await store.setTagArchived(id, true);
+
+    await expect(store.setTagDefault(id, true)).rejects.toThrow('An archived tag cannot be a default.');
+  });
+
+  it('moveTag_KeepsEveryMove_WhenMadeQuickly', async () => {
+    const { save, store } = await startWithSave();
+    await store.addTag('A');
+    await store.addTag('B');
+    await store.addTag('C');
+    const c = store.getState().tags![2]!.id;
+
+    await Promise.all([store.moveTag(c, 'up'), store.moveTag(c, 'up')]);
+    expect(store.getState().tags?.map((t) => t.name)).toEqual(['C', 'A', 'B']);
+    expect((await loadTags(save.id)).map((t) => t.name)).toEqual(['C', 'A', 'B']);
+  });
+
+  it('addTag_IsRefused_WhenSaveSwitchedBeforeItRuns', async () => {
+    const a = await createSave('A');
+    const b = await createSave('B');
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: a.id }));
+    await store.start();
+
+    const adding = store.addTag('Loans');
+    const switching = store.selectSave(b.id);
+    await expect(adding).rejects.toThrow('The save was switched, so the tag change was not saved.');
+    await switching;
+    expect(await loadTags(a.id)).toEqual([]);
+    expect(await loadTags(b.id)).toEqual([]);
+  });
+
+  it('reloadPlayers_IncludesATagAddedJustBefore', async () => {
+    const { store } = await startWithSave();
+    const adding = store.addTag('Loans');
+    await store.reloadPlayers();
+    await adding;
+
+    expect(store.getState().tags?.map((t) => t.name)).toEqual(['Loans']);
+  });
+
+  it('deleteTag_RemovesTheTag_WhenNoPlayerHasIt', async () => {
+    const { save, store } = await startWithSave();
+    await store.addTag('Loans');
+    await store.deleteTag(store.getState().tags![0]!.id);
+
+    expect(store.getState().tags).toEqual([]);
+    expect(await loadTags(save.id)).toEqual([]);
+  });
+
+  it('deleteTag_RejectsAndKeepsTheTag_WhenAPlayerHasIt', async () => {
+    const { save, store } = await startWithSave();
+    await store.addTag('Loans');
+    const id = store.getState().tags![0]!.id;
+    await writePlayer(save.id, testPlayer('1', { tagIds: [id] }));
+
+    await expect(store.deleteTag(id)).rejects.toThrow('1 player has this tag');
+    expect(store.getState().tags?.map((t) => t.id)).toEqual([id]);
   });
 });

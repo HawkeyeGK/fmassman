@@ -65,6 +65,11 @@ export interface Tag {
   order: number;
 }
 
+/** A tag together with its generated document id. */
+export interface TagWithId extends Tag {
+  id: string;
+}
+
 /** One role as stored in config/roles. Weights are whole numbers from 1 to 10 (BUSINESS-RULES section 4). */
 export interface StoredRole {
   id: string;

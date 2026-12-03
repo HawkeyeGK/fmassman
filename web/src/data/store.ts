@@ -2,12 +2,15 @@ import { loadPlayers, writePlayer } from './players';
 import { readablePreferred, resetToBaseline } from './roleConfig';
 import { InvalidStoredRolesError, loadRoles, loadStoredRolesUnchecked, saveRoles } from './roles';
 import * as saves from './saves';
-import type { Player, PlayerInput, SaveWithId, StoredRole } from './types';
+import { moveTag, newTag, renameTag, setArchived, setDefault, sortTags } from './tagConfig';
+import * as tags from './tags';
+import type { Player, PlayerInput, SaveWithId, StoredRole, Tag, TagWithId } from './types';
 
 // The in-memory store for the current save (docs/FM27-DESIGN.md sections 2 and 7). It loads the
 // save list once, and the current save's players once per session. Players are read again only
 // after an import (reloadPlayers) or a save switch. Edits update the store and write one document.
-// The roles, shared by every save, load once per session alongside the saves.
+// The save's tags load with its players. The roles, shared by every save, load once per session
+// alongside the saves.
 
 export const CURRENT_SAVE_KEY = 'fmassman.currentSaveId';
 
@@ -24,6 +27,8 @@ export interface AppState {
   currentSaveId: string | null;
   /** The current save's players by uniqueId; null until loaded or when no save is current. */
   players: ReadonlyMap<string, Player> | null;
+  /** The current save's tags in display order; null until loaded or when no save is current. */
+  tags: readonly TagWithId[] | null;
   status: 'idle' | 'loading' | 'ready' | 'error';
   error: string | null;
   /** Every role; null until loaded. Loaded apart from the saves, so the Roles page needs no save. */
@@ -44,6 +49,15 @@ export interface AppStore {
   renameSave(saveId: string, name: string): Promise<void>;
   reloadPlayers(): Promise<void>;
   putPlayer(player: PlayerInput): Promise<void>;
+  /** Tag edits for the current save. They run one at a time, each on the tags the earlier ones left. */
+  addTag(name: string): Promise<void>;
+  renameTag(tagId: string, name: string): Promise<void>;
+  setTagDefault(tagId: string, isDefault: boolean): Promise<void>;
+  /** Archiving also turns Default off (BUSINESS-RULES section 5). */
+  setTagArchived(tagId: string, isArchived: boolean): Promise<void>;
+  moveTag(tagId: string, direction: 'up' | 'down'): Promise<void>;
+  /** Refused with TagInUseError while any player has the tag. */
+  deleteTag(tagId: string): Promise<void>;
   /**
    * Applies a change to the roles and writes them. Changes run one at a time, each on the roles
    * the earlier ones left, so quick edits are never lost. A failed write leaves the roles as they were.
@@ -62,15 +76,20 @@ function messageOf(e: unknown): string {
 
 export function createAppStore(storage: KeyValueStorage): AppStore {
   let state: AppState = {
-    saves: null, currentSaveId: null, players: null, status: 'idle', error: null,
+    saves: null, currentSaveId: null, players: null, tags: null, status: 'idle', error: null,
     roles: null, rolesStatus: 'idle', rolesError: null, rolesInvalid: false,
   };
   const listeners = new Set<() => void>();
   let started: Promise<void> | undefined;
   // Each player load gets a number; a load that finishes after a newer one started is dropped.
   let loadNumber = 0;
-  // The tail of the queue of roles writes.
+  // The tails of the queues of roles writes and tag writes.
   let rolesWrites: Promise<void> = Promise.resolve();
+  let tagWrites: Promise<void> = Promise.resolve();
+  // The save the loaded tags belong to, and a count of tag writes that have finished, so a reload
+  // keeps the tags on screen and never replaces them with a list read before a later write.
+  let tagsSaveId: string | null = null;
+  let tagWritesDone = 0;
 
   function set(patch: Partial<AppState>): void {
     state = { ...state, ...patch };
@@ -79,11 +98,20 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
 
   async function loadCurrentPlayers(saveId: string): Promise<void> {
     const mine = ++loadNumber;
-    set({ players: null, status: 'loading', error: null });
+    // Reloading the same save keeps its tags, so tag edits can carry on during the reload.
+    set({ players: null, tags: tagsSaveId === saveId ? state.tags : null, status: 'loading', error: null });
     try {
-      const list = await loadPlayers(saveId);
+      // Tags are read after any tag write already queued, so the list includes it.
+      const readTags = tagWrites.then(async () => {
+        const writesBefore = tagWritesDone;
+        return { list: await tags.loadTags(saveId), writesBefore };
+      });
+      const [list, read] = await Promise.all([loadPlayers(saveId), readTags]);
       if (mine !== loadNumber) return;
-      set({ players: new Map(list.map((p) => [p.uniqueId, p])), status: 'ready' });
+      // A tag write that finished after the read is already in the store's tags, so those are kept.
+      const keepTags = tagsSaveId === saveId && state.tags !== null && tagWritesDone !== read.writesBefore;
+      tagsSaveId = saveId;
+      set({ players: new Map(list.map((p) => [p.uniqueId, p])), tags: keepTags ? state.tags : read.list, status: 'ready' });
     } catch (e) {
       if (mine !== loadNumber) return;
       set({ status: 'error', error: messageOf(e) });
@@ -123,6 +151,44 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
       await saveRoles(next);
       set({ roles: next, rolesStatus: 'ready', rolesError: null, rolesInvalid: false });
     });
+  }
+
+  /**
+   * Runs a tag write after the earlier ones, on the current save's latest tags. The work returns
+   * the tags as they now are; the store takes them unless the owner switched saves meanwhile.
+   * The save is the one current when the change was asked for, so a queued change never lands in
+   * a save switched to later.
+   */
+  function changeTags(work: (saveId: string, current: readonly TagWithId[]) => Promise<TagWithId[]>): Promise<void> {
+    const saveId = state.currentSaveId;
+    const run = tagWrites.then(async () => {
+      if (saveId === null) throw new Error('No save is selected.');
+      if (saveId !== state.currentSaveId) throw new Error('The save was switched, so the tag change was not saved.');
+      const current = state.tags;
+      if (current === null) throw new Error('The tags have not loaded yet.');
+      const next = await work(saveId, current);
+      tagWritesDone++;
+      if (saveId === state.currentSaveId && tagsSaveId === saveId && state.tags !== null) set({ tags: sortTags(next) });
+    });
+    tagWrites = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Writes the named fields of one changed tag and returns the list with it replaced. */
+  async function replaceTag(
+    saveId: string,
+    current: readonly TagWithId[],
+    tag: TagWithId,
+    fields: readonly (keyof Tag)[],
+  ): Promise<TagWithId[]> {
+    await tags.updateTag(saveId, tag, fields);
+    return current.map((t) => (t.id === tag.id ? tag : t));
+  }
+
+  function findTag(current: readonly TagWithId[], tagId: string): TagWithId {
+    const tag = current.find((t) => t.id === tagId);
+    if (!tag) throw new Error('That tag does not exist.');
+    return tag;
   }
 
   async function loadSaves(): Promise<void> {
@@ -186,6 +252,43 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
       const next = new Map(state.players);
       next.set(stored.uniqueId, stored);
       set({ players: next });
+    },
+
+    addTag(name) {
+      return changeTags(async (saveId, current) => [...current, await tags.createTag(saveId, newTag(current, name))]);
+    },
+
+    renameTag(tagId, name) {
+      return changeTags((saveId, current) => replaceTag(saveId, current, renameTag(current, tagId, name), ['name']));
+    },
+
+    setTagDefault(tagId, isDefault) {
+      return changeTags((saveId, current) =>
+        replaceTag(saveId, current, setDefault(findTag(current, tagId), isDefault), ['isDefault']),
+      );
+    },
+
+    setTagArchived(tagId, isArchived) {
+      // Archiving also writes Default, which it turns off.
+      return changeTags((saveId, current) =>
+        replaceTag(saveId, current, setArchived(findTag(current, tagId), isArchived), ['isArchived', 'isDefault']),
+      );
+    },
+
+    moveTag(tagId, direction) {
+      return changeTags(async (saveId, current) => {
+        const changes = moveTag(current, tagId, direction);
+        if (changes.length > 0) await tags.reorderTags(saveId, changes);
+        const orders = new Map(changes.map((c) => [c.id, c.order]));
+        return current.map((t) => ({ ...t, order: orders.get(t.id) ?? t.order }));
+      });
+    },
+
+    deleteTag(tagId) {
+      return changeTags(async (saveId, current) => {
+        await tags.deleteTag(saveId, findTag(current, tagId).id);
+        return current.filter((t) => t.id !== tagId);
+      });
     },
 
     changeRoles,

@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { chooseGroup, editProblems, setTag } from './playerEdits';
+import { testPlayer } from './testing/fixtures';
+
+describe('playerEdits', () => {
+  it('setTag_AddsATagOnce', () => {
+    const player = testPlayer('1', { tagIds: ['a'] });
+    expect(setTag(player, 'b', true)).toEqual({ tagIds: ['a', 'b'] });
+    expect(setTag(player, 'a', true)).toEqual({ tagIds: ['a'] });
+  });
+
+  it('setTag_RemovesATag', () => {
+    const player = testPlayer('1', { tagIds: ['a', 'b'] });
+    expect(setTag(player, 'a', false)).toEqual({ tagIds: ['b'] });
+    expect(setTag(player, 'c', false)).toEqual({ tagIds: ['a', 'b'] });
+  });
+
+  it('chooseGroup_MarksTheGroupAsSetByOwner', () => {
+    const player = testPlayer('1', { bestPos: 'D (C)', positionGroup: 'Center Back' });
+    // Even the group Best Pos gives is marked, so later imports leave it (BUSINESS-RULES section 6).
+    expect(chooseGroup(player, 'Center Back')).toEqual({ positionGroup: 'Center Back', positionGroupSetByOwner: true });
+    expect(chooseGroup(player, 'Full Back')).toEqual({ positionGroup: 'Full Back', positionGroupSetByOwner: true });
+  });
+
+  it('chooseGroup_FollowsBestPosAgain_WhenAutomatic', () => {
+    const player = testPlayer('1', { bestPos: 'ST (C)', positionGroup: 'Wing', positionGroupSetByOwner: true });
+    expect(chooseGroup(player, null)).toEqual({ positionGroup: 'Striker', positionGroupSetByOwner: false });
+  });
+
+  it('chooseGroup_LeavesNoGroup_WhenAutomaticAndBestPosNotInTheList', () => {
+    const player = testPlayer('1', { bestPos: 'SW', positionGroup: 'Center Back', positionGroupSetByOwner: true });
+    expect(chooseGroup(player, null)).toEqual({ positionGroup: null, positionGroupSetByOwner: false });
+  });
+
+  it('editProblems_AcceptsValidEdits', () => {
+    expect(editProblems({ status: 'released' })).toEqual([]);
+    expect(editProblems({ tagIds: [] })).toEqual([]);
+    expect(editProblems({ tagIds: ['abc', 'def'] })).toEqual([]);
+    expect(editProblems({ positionGroup: 'Striker', positionGroupSetByOwner: true })).toEqual([]);
+    expect(editProblems({ positionGroup: null, positionGroupSetByOwner: false })).toEqual([]);
+  });
+
+  it('editProblems_RejectsUnknownStatusGroupAndFields', () => {
+    expect(editProblems({ status: 'loaned' as never })).toEqual(['status loaned is not allowed']);
+    expect(editProblems({ positionGroup: 'Sweeper', positionGroupSetByOwner: true })).toEqual([
+      'position group Sweeper is not one of the ten groups',
+    ]);
+    expect(editProblems({ name: 'x' } as never)).toEqual(['name cannot be edited here']);
+    expect(editProblems({})).toEqual(['nothing to change']);
+  });
+
+  it('editProblems_RejectsBadTagIds', () => {
+    expect(editProblems({ tagIds: ['a', 'a'] })).toEqual(['tagIds must be distinct tag ids']);
+    expect(editProblems({ tagIds: [''] })).toEqual(['tagIds must be distinct tag ids']);
+    expect(editProblems({ tagIds: 'a' as never })).toEqual(['tagIds must be distinct tag ids']);
+  });
+
+  it('editProblems_RequiresGroupAndItsFlagTogether', () => {
+    expect(editProblems({ positionGroup: 'Striker' })).toEqual([
+      'positionGroup and positionGroupSetByOwner must change together',
+    ]);
+  });
+});

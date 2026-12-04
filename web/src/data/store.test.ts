@@ -3,7 +3,8 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { firebase } from './firebase';
 import { planImport } from './importPlan';
 import { newImportId } from './imports';
-import { writePlayer } from './players';
+import { setTag } from './playerEdits';
+import { loadPlayers, writePlayer } from './players';
 import { baselineRoles, setPreferred, setWeight } from './roleConfig';
 import { createSave } from './saves';
 import { CURRENT_SAVE_KEY, createAppStore } from './store';
@@ -163,6 +164,90 @@ describe('store', () => {
     const store = createAppStore(memoryStorage());
     await store.start();
     await expect(store.putPlayer(testPlayer('1'))).rejects.toThrow('No save is selected.');
+  });
+
+  it('editPlayer_WritesAndUpdatesTheStore', async () => {
+    const save = await createSave('A');
+    await writePlayer(save.id, testPlayer('1'));
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+
+    await store.editPlayer('1', () => ({ status: 'scoutedCuts' }));
+    expect(store.getState().players?.get('1')?.status).toBe('scoutedCuts');
+    expect((await loadPlayers(save.id))[0]?.status).toBe('scoutedCuts');
+  });
+
+  it('editPlayer_KeepsEveryChange_WhenMadeQuickly', async () => {
+    const save = await createSave('A');
+    await writePlayer(save.id, testPlayer('1'));
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+
+    // Each change is worked out from the player the earlier ones left.
+    await Promise.all([
+      store.editPlayer('1', (p) => setTag(p, 'a', true)),
+      store.editPlayer('1', (p) => setTag(p, 'b', true)),
+    ]);
+    expect(store.getState().players?.get('1')?.tagIds).toEqual(['a', 'b']);
+    expect((await loadPlayers(save.id))[0]?.tagIds).toEqual(['a', 'b']);
+  });
+
+  it('editPlayer_RejectsAndKeepsThePlayer_WhenEditInvalid', async () => {
+    const save = await createSave('A');
+    await writePlayer(save.id, testPlayer('1'));
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+    const before = store.getState().players?.get('1');
+
+    await expect(store.editPlayer('1', () => ({ status: 'loaned' as never }))).rejects.toThrow('Player 1 was not changed');
+    expect(store.getState().players?.get('1')).toBe(before);
+    // A later valid edit still goes through.
+    await store.editPlayer('1', () => ({ status: 'released' }));
+    expect(store.getState().players?.get('1')?.status).toBe('released');
+  });
+
+  it('editPlayer_Throws_WhenPlayerNotInTheSave', async () => {
+    const save = await createSave('A');
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+    await expect(store.editPlayer('nobody', () => ({ status: 'released' }))).rejects.toThrow(
+      'That player is not in the current save.',
+    );
+  });
+
+  it('editPlayer_IsRefused_WhenSaveSwitchedBeforeItRuns', async () => {
+    const a = await createSave('A');
+    const b = await createSave('B');
+    await writePlayer(a.id, testPlayer('1'));
+    await writePlayer(b.id, testPlayer('1'));
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: a.id }));
+    await store.start();
+
+    const editing = store.editPlayer('1', () => ({ status: 'released' }));
+    const switching = store.selectSave(b.id);
+    await expect(editing).rejects.toThrow('The save was switched, so the change was not saved.');
+    await switching;
+    expect((await loadPlayers(a.id))[0]?.status).toBe('roster');
+    expect((await loadPlayers(b.id))[0]?.status).toBe('roster');
+  });
+
+  it('deletePlayer_RemovesFromTheStoreAndFirestore', async () => {
+    const save = await createSave('A');
+    await writePlayer(save.id, testPlayer('1'));
+    await writePlayer(save.id, testPlayer('2'));
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+
+    await store.deletePlayer('1');
+    expect([...(store.getState().players?.keys() ?? [])]).toEqual(['2']);
+    expect((await loadPlayers(save.id)).map((p) => p.uniqueId)).toEqual(['2']);
+  });
+
+  it('deletePlayer_Throws_WhenPlayerNotInTheSave', async () => {
+    const save = await createSave('A');
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+    await expect(store.deletePlayer('nobody')).rejects.toThrow('That player is not in the current save.');
   });
 
   it('subscribe_NotifiesOnChangeUntilUnsubscribed', async () => {

@@ -759,6 +759,62 @@ describe('store boards', () => {
     expect((await loadBoards(save.id))[0]?.cards).toEqual({});
   });
 
+  it('editPlayer_TakesTheirCardOffTheLoadedBoards_WhenReleased', async () => {
+    const { save, store } = await startWithSave();
+    await writePlayer(save.id, testPlayer('1'));
+    await writePlayer(save.id, testPlayer('2'));
+    await store.reloadPlayers();
+    await store.loadBoards();
+    const id = await store.createBoard('Depth');
+    await store.editBoard(id, () => ({ place: { '1': { x: 0, y: 0 }, '2': { x: 220, y: 0 } } }));
+
+    await store.editPlayer('1', () => ({ status: 'released' }));
+
+    expect(Object.keys(store.getState().boards?.[0]?.cards ?? {})).toEqual(['2']);
+    expect(Object.keys((await loadBoards(save.id))[0]?.cards ?? {})).toEqual(['2']);
+  });
+
+  it('editPlayer_KeepsTheirCard_WhenStatusStaysOnBoards', async () => {
+    const { save, store } = await startWithSave();
+    await writePlayer(save.id, testPlayer('1'));
+    await store.reloadPlayers();
+    await store.loadBoards();
+    const id = await store.createBoard('Depth');
+    await store.editBoard(id, () => ({ place: { '1': { x: 0, y: 0 } } }));
+
+    await store.editPlayer('1', () => ({ status: 'scouted' }));
+
+    expect(Object.keys(store.getState().boards?.[0]?.cards ?? {})).toEqual(['1']);
+  });
+
+  it('editPlayer_TakesTheirCardOffTheBoards_WhenReleasedWhileTheBoardsLoad', async () => {
+    const { save, store } = await startWithSave();
+    await writePlayer(save.id, testPlayer('1'));
+    await storeBoard(save.id, { name: 'Depth', order: 0, ...empty, cards: { '1': { x: 0, y: 0 } } });
+    await store.reloadPlayers();
+
+    // The load starts first, so it can read the board before the release removes the card.
+    const loading = store.loadBoards();
+    await store.editPlayer('1', () => ({ status: 'released' }));
+    await loading;
+
+    expect(store.getState().boards?.[0]?.cards).toEqual({});
+  });
+
+  it('deletePlayer_TakesTheirCardOffTheLoadedBoards', async () => {
+    const { save, store } = await startWithSave();
+    await writePlayer(save.id, testPlayer('1'));
+    await store.reloadPlayers();
+    await store.loadBoards();
+    const id = await store.createBoard('Depth');
+    await store.editBoard(id, () => ({ place: { '1': { x: 0, y: 0 } } }));
+
+    await store.deletePlayer('1');
+
+    expect(store.getState().boards?.[0]?.cards).toEqual({});
+    expect((await loadBoards(save.id))[0]?.cards).toEqual({});
+  });
+
   it('editBoard_WritesNothing_WhenTheEditIsEmpty', async () => {
     const { store } = await startWithSave();
     await store.loadBoards();

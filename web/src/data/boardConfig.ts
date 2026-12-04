@@ -1,4 +1,4 @@
-import { CARD_VIEWS, type Board, type BoardHeading, type BoardPoint } from './types';
+import { CARD_VIEWS, type Board, type BoardHeading, type BoardPoint, type PlayerStatus } from './types';
 
 // The squad board rules that need no Firestore (docs/FM27-DESIGN.md section 12,
 // docs/BUSINESS-RULES.md section 7). Pages and the store build changes here; data/boards.ts checks
@@ -19,6 +19,14 @@ export interface BoardItemsEdit {
   place?: Record<string, BoardPoint>;
   remove?: string[];
   headings?: BoardHeading[];
+}
+
+/** Players with these statuses are taken off every board in the save (BUSINESS-RULES section 7). */
+export const OFF_BOARD_STATUSES: readonly PlayerStatus[] = ['released', 'scoutedCuts'];
+
+/** True when a status change takes the player's cards off the boards. */
+export function leavesBoards(status: PlayerStatus | undefined): boolean {
+  return status !== undefined && OFF_BOARD_STATUSES.includes(status);
 }
 
 /** Positions stay within this distance of the origin, so a runaway drag cannot store nonsense. */

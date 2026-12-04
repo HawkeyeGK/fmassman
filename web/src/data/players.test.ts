@@ -1,5 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
+import type { BoardFields } from './boardConfig';
+import { createBoard, loadBoards } from './boards';
 import { firebase } from './firebase';
 import { deletePlayer, loadPlayers, updatePlayer, writePlayer } from './players';
 import { createSave } from './saves';
@@ -95,6 +97,61 @@ describe('players', () => {
     expect((await loadPlayers(saveId)).map((p) => p.uniqueId)).toEqual(['102']);
     expect((await getDoc(doc(db, 'saves', saveId, 'attributeHistory', '101'))).exists()).toBe(false);
     expect((await getDoc(doc(db, 'saves', saveId, 'attributeHistory', '102'))).exists()).toBe(true);
+  });
+
+  function board(name: string, cards: BoardFields['cards']): BoardFields {
+    return { name, order: 0, cardView: 'roles', snap: true, cards, headings: [] };
+  }
+
+  async function cardsByBoard(id: string) {
+    return Object.fromEntries((await loadBoards(id)).map((b) => [b.name, Object.keys(b.cards).sort()]));
+  }
+
+  // BUSINESS-RULES section 7 and issue #98: Released and Scouted Cuts take a player off every board.
+  it.each(['released', 'scoutedCuts'] as const)('updatePlayer_RemovesTheirCardsFromEveryBoard_WhenStatusBecomes_%s', async (status) => {
+    await writePlayer(saveId, testPlayer('101'));
+    await createBoard(saveId, board('Depth', { '101': { x: 0, y: 0 }, '102': { x: 220, y: 0 } }));
+    await createBoard(saveId, board('Registration', { '101': { x: 0, y: 0 } }));
+    await createBoard(saveId, board('Empty', {}));
+    const other = (await createSave('Other save')).id;
+    await createBoard(other, board('Other', { '101': { x: 0, y: 0 } }));
+
+    const stored = await updatePlayer(saveId, '101', { status });
+
+    expect(stored.status).toBe(status);
+    expect(await cardsByBoard(saveId)).toEqual({ Depth: ['102'], Registration: [], Empty: [] });
+    // Another save's player 101 is a different player.
+    expect(await cardsByBoard(other)).toEqual({ Other: ['101'] });
+  });
+
+  it.each([{ status: 'roster' as const }, { status: 'scouted' as const }, { tagIds: ['a'] }])(
+    'updatePlayer_KeepsTheirCards_WhenEditIs_%o',
+    async (edit) => {
+      await writePlayer(saveId, testPlayer('101', { status: 'scouted' }));
+      await createBoard(saveId, board('Depth', { '101': { x: 0, y: 0 } }));
+
+      await updatePlayer(saveId, '101', edit);
+
+      expect(await cardsByBoard(saveId)).toEqual({ Depth: ['101'] });
+    },
+  );
+
+  it('updatePlayer_ChangesNoBoard_WhenThePlayerIsNotStored', async () => {
+    await createBoard(saveId, board('Depth', { missing: { x: 0, y: 0 } }));
+    await expect(updatePlayer(saveId, 'missing', { status: 'released' })).rejects.toThrow();
+    // One batch: the card stays when the status change fails.
+    expect(await cardsByBoard(saveId)).toEqual({ Depth: ['missing'] });
+  });
+
+  it('deletePlayer_RemovesTheirCardsFromEveryBoard', async () => {
+    await writePlayer(saveId, testPlayer('101'));
+    await createBoard(saveId, board('Depth', { '101': { x: 0, y: 0 }, '102': { x: 220, y: 0 } }));
+    await createBoard(saveId, board('Registration', { '101': { x: 0, y: 0 } }));
+
+    await deletePlayer(saveId, '101');
+
+    expect(await loadPlayers(saveId)).toEqual([]);
+    expect(await cardsByBoard(saveId)).toEqual({ Depth: ['102'], Registration: [] });
   });
 
   it('deletePlayer_Throws_WhenIdUnusable', async () => {

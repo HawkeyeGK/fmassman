@@ -5,6 +5,7 @@ import {
   boardProblems,
   isEmptyEdit,
   itemsEditProblems,
+  leavesBoards,
   moveBoard,
   moveItems,
   newBoard,
@@ -21,6 +22,14 @@ function board(id: string, order: number, overrides: Partial<BoardWithId> = {}):
 }
 
 describe('boardConfig', () => {
+  it('leavesBoards_OnlyForReleasedAndScoutedCuts', () => {
+    expect(leavesBoards('released')).toBe(true);
+    expect(leavesBoards('scoutedCuts')).toBe(true);
+    expect(leavesBoards('roster')).toBe(false);
+    expect(leavesBoards('scouted')).toBe(false);
+    expect(leavesBoards(undefined)).toBe(false);
+  });
+
   it('newBoard_IsEmptyAfterTheLastTab', () => {
     expect(newBoard([board('a', 0), board('b', 4)], '  Squad   depth ')).toEqual({
       name: 'Squad depth',

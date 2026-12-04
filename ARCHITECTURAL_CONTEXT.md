@@ -9,7 +9,7 @@ step 8. The FM27 architecture, including the Firestore collections and document 
 docs/FM27-DESIGN.md until then. At step 8 the .NET code is removed, this file is rewritten from
 the design, and FM27-DESIGN.md is deleted (owner decision, 2026-12-01).
 
-Built so far for FM27 (cutover step 5, PR #83, step 6, and step 7 PRs A to J):
+Built so far for FM27 (cutover step 5, PR #83, step 6, and step 7 PRs A to K):
 - `web/`: the React, Vite and TypeScript app. `src/calc` holds the calculations ported from
   Shared, tested against the golden fixture, the personality and playing-time ranks, the heatmap
   colour scale, and the first/last name split; `src/import` parses squad and shortlist exports with Papa Parse into

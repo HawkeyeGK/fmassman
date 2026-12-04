@@ -3,6 +3,8 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { firebase } from './firebase';
 import { planImport } from './importPlan';
 import { newImportId } from './imports';
+import { addHeading, placeCard } from './boardConfig';
+import { createBoard as storeBoard, loadBoards } from './boards';
 import { setTag } from './playerEdits';
 import { loadPlayers, writePlayer } from './players';
 import { baselineRoles, setPreferred, setWeight } from './roleConfig';
@@ -598,5 +600,169 @@ describe('store import', () => {
     await store.reloadPlayers();
     expect(store.getState().players?.size).toBe(0);
     expect(store.getState().currentSaveId).toBe(save.id);
+  });
+});
+
+describe('store boards', () => {
+  async function startWithSave() {
+    const save = await createSave('A');
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+    return { save, store };
+  }
+
+  const empty = { cardView: 'roles' as const, snap: true, cards: {}, headings: [] };
+
+  it('start_LeavesBoardsUnloaded', async () => {
+    const { store } = await startWithSave();
+    expect(store.getState().boards).toBeNull();
+    expect(store.getState().boardsStatus).toBe('idle');
+  });
+
+  it('loadBoards_LoadsTheCurrentSavesBoardsOnce', async () => {
+    const { save, store } = await startWithSave();
+    const first = await storeBoard(save.id, { name: 'Depth', order: 0, ...empty });
+    await store.loadBoards();
+    // Written behind the store's back: a second load keeps what was loaded.
+    await storeBoard(save.id, { name: 'Later', order: 1, ...empty });
+    await store.loadBoards();
+
+    expect(store.getState().boards).toEqual([first]);
+    expect(store.getState().boardsStatus).toBe('ready');
+  });
+
+  it('loadBoards_ReadsTheNewSavesBoards_AfterASaveSwitch', async () => {
+    const { save, store } = await startWithSave();
+    await storeBoard(save.id, { name: 'Depth', order: 0, ...empty });
+    await store.loadBoards();
+    const other = await store.createSave('B');
+    await store.selectSave(other.id);
+
+    expect(store.getState().boards).toBeNull();
+    await store.loadBoards();
+    expect(store.getState().boards).toEqual([]);
+  });
+
+  it('createBoard_AddsATabAtTheEnd_AndReturnsItsId', async () => {
+    const { save, store } = await startWithSave();
+    await store.loadBoards();
+    await store.createBoard('Depth');
+    const id = await store.createBoard('Registration');
+
+    expect(store.getState().boards?.map((b) => [b.name, b.order])).toEqual([
+      ['Depth', 0],
+      ['Registration', 1],
+    ]);
+    expect((await loadBoards(save.id)).map((b) => b.id)).toContain(id);
+  });
+
+  it('createBoard_IsRefused_BeforeBoardsLoad', async () => {
+    const { store } = await startWithSave();
+    await expect(store.createBoard('Depth')).rejects.toThrow('The boards have not loaded yet.');
+  });
+
+  it('renameBoard_AndSetBoardOptions_UpdateStoreAndFirestore', async () => {
+    const { save, store } = await startWithSave();
+    await store.loadBoards();
+    const id = await store.createBoard('Depth');
+    await store.renameBoard(id, 'Squad depth');
+    await store.setBoardOptions(id, { cardView: 'contract', snap: false });
+
+    const expected = { id, name: 'Squad depth', order: 0, cardView: 'contract', snap: false, cards: {}, headings: [] };
+    expect(store.getState().boards).toEqual([expected]);
+    expect(await loadBoards(save.id)).toEqual([expected]);
+  });
+
+  it('moveBoard_ChangesTabOrder', async () => {
+    const { save, store } = await startWithSave();
+    await store.loadBoards();
+    const a = await store.createBoard('A');
+    const b = await store.createBoard('B');
+    await store.moveBoard(b, 'left');
+
+    expect(store.getState().boards?.map((x) => x.id)).toEqual([b, a]);
+    expect((await loadBoards(save.id)).map((x) => x.id)).toEqual([b, a]);
+  });
+
+  it('deleteBoard_RemovesItFromStoreAndFirestore', async () => {
+    const { save, store } = await startWithSave();
+    await store.loadBoards();
+    const a = await store.createBoard('A');
+    await store.deleteBoard(a);
+
+    expect(store.getState().boards).toEqual([]);
+    expect(await loadBoards(save.id)).toEqual([]);
+  });
+
+  it('editBoard_RunsEditsInTurn_EachOnTheBoardTheLastLeft', async () => {
+    const { save, store } = await startWithSave();
+    await store.loadBoards();
+    const id = await store.createBoard('Depth');
+    // Started together, as quick drops would be: neither loses the other.
+    await Promise.all([
+      store.editBoard(id, () => placeCard('1', { x: 0, y: 0 })),
+      store.editBoard(id, (b) => addHeading(b, 'h1', 'Keepers', { x: 0, y: -40 })),
+      store.editBoard(id, (b) => addHeading(b, 'h2', 'Defence', { x: 220, y: -40 })),
+    ]);
+
+    const board = store.getState().boards?.[0];
+    expect(board?.cards).toEqual({ '1': { x: 0, y: 0 } });
+    expect(board?.headings.map((h) => h.text)).toEqual(['Keepers', 'Defence']);
+    expect((await loadBoards(save.id))[0]).toEqual(board);
+  });
+
+  it('editBoard_LeavesTheBoard_WhenTheWriteFails', async () => {
+    const { store } = await startWithSave();
+    await store.loadBoards();
+    const id = await store.createBoard('Depth');
+    await expect(store.editBoard(id, () => placeCard('a/b', { x: 0, y: 0 }))).rejects.toThrow('The board was not changed');
+    expect(store.getState().boards?.[0]?.cards).toEqual({});
+  });
+
+  it('loadBoards_ReadsOnce_WhenCalledTwiceAtOnce', async () => {
+    const { save, store } = await startWithSave();
+    const first = await storeBoard(save.id, { name: 'Depth', order: 0, ...empty });
+    await Promise.all([store.loadBoards(), store.loadBoards()]);
+    expect(store.getState().boards).toEqual([first]);
+  });
+
+  it('loadBoards_KeepsTheBoards_WhenPlayersReload', async () => {
+    const { store } = await startWithSave();
+    await store.loadBoards();
+    await store.createBoard('Depth');
+    await store.reloadPlayers();
+    expect(store.getState().boards?.map((b) => b.name)).toEqual(['Depth']);
+  });
+
+  it('loadBoards_ReportsTheError_WhenTheReadFails', async () => {
+    const { store } = await startWithSave();
+    await signOutTestUser();
+    try {
+      await store.loadBoards();
+      expect(store.getState().boardsStatus).toBe('error');
+      expect(store.getState().boards).toBeNull();
+    } finally {
+      await signInAs();
+    }
+  });
+
+  it('editBoard_IsRefused_WhenSaveSwitchedBeforeItRuns', async () => {
+    const { save, store } = await startWithSave();
+    await store.loadBoards();
+    const id = await store.createBoard('Depth');
+    const other = await store.createSave('B');
+    // The edit is queued, and the save switches before it runs.
+    const queued = store.editBoard(id, () => placeCard('1', { x: 0, y: 0 }));
+    const switched = store.selectSave(other.id);
+    await expect(queued).rejects.toThrow('The save was switched, so the board change was not saved.');
+    await switched;
+    expect((await loadBoards(save.id))[0]?.cards).toEqual({});
+  });
+
+  it('editBoard_WritesNothing_WhenTheEditIsEmpty', async () => {
+    const { store } = await startWithSave();
+    await store.loadBoards();
+    const id = await store.createBoard('Depth');
+    await expect(store.editBoard(id, () => ({}))).resolves.toBeUndefined();
   });
 });

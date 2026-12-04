@@ -1,3 +1,14 @@
+import {
+  applyItemsEdit,
+  isEmptyEdit,
+  moveBoard,
+  newBoard,
+  renameBoard,
+  sortBoards,
+  type BoardItemsEdit,
+  type BoardWithId,
+} from './boardConfig';
+import * as boards from './boards';
 import type { ImportPlan } from './importPlan';
 import { saveImport } from './imports';
 import type { PlayerEdit } from './playerEdits';
@@ -7,7 +18,7 @@ import { InvalidStoredRolesError, loadRoles, loadStoredRolesUnchecked, saveRoles
 import * as saves from './saves';
 import { moveTag, newTag, renameTag, setArchived, setDefault, sortTags } from './tagConfig';
 import * as tags from './tags';
-import type { Player, PlayerInput, SaveWithId, StoredRole, Tag, TagWithId } from './types';
+import type { CardView, Player, PlayerInput, SaveWithId, StoredRole, Tag, TagWithId } from './types';
 
 // The in-memory store for the current save (docs/FM27-DESIGN.md sections 2 and 7). It loads the
 // save list once, and the current save's players once per session. Players are read again only
@@ -40,6 +51,10 @@ export interface AppState {
   rolesError: string | null;
   /** True when the stored roles failed the check, so Reset is offered to repair them. */
   rolesInvalid: boolean;
+  /** The current save's boards in tab order; null until the Boards page first loads them. */
+  boards: readonly BoardWithId[] | null;
+  boardsStatus: 'idle' | 'loading' | 'ready' | 'error';
+  boardsError: string | null;
 }
 
 export interface AppStore {
@@ -84,6 +99,19 @@ export interface AppStore {
    * the stored roles failed the check, it reads them again and keeps the ticks it can still read.
    */
   resetRoles(): Promise<void>;
+  /** Loads the current save's boards, once per save; later calls return at once. */
+  loadBoards(): Promise<void>;
+  /**
+   * Board edits for the current save. They run one at a time, each on the boards the earlier ones
+   * left. A failed write leaves the boards as they were.
+   */
+  createBoard(name: string): Promise<string>;
+  renameBoard(boardId: string, name: string): Promise<void>;
+  moveBoard(boardId: string, direction: 'left' | 'right'): Promise<void>;
+  setBoardOptions(boardId: string, options: { cardView?: CardView; snap?: boolean }): Promise<void>;
+  deleteBoard(boardId: string): Promise<void>;
+  /** Changes a board's cards and headings, worked out from the board the earlier edits left. */
+  editBoard(boardId: string, change: (board: BoardWithId) => BoardItemsEdit): Promise<void>;
 }
 
 function messageOf(e: unknown): string {
@@ -94,6 +122,7 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
   let state: AppState = {
     saves: null, currentSaveId: null, players: null, tags: null, status: 'idle', error: null,
     roles: null, rolesStatus: 'idle', rolesError: null, rolesInvalid: false,
+    boards: null, boardsStatus: 'idle', boardsError: null,
   };
   const listeners = new Set<() => void>();
   let started: Promise<void> | undefined;
@@ -103,6 +132,10 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
   let rolesWrites: Promise<void> = Promise.resolve();
   let tagWrites: Promise<void> = Promise.resolve();
   let playerWrites: Promise<void> = Promise.resolve();
+  let boardWrites: Promise<void> = Promise.resolve();
+  // The save the loaded boards belong to, and the load in flight, so a page opened twice reads once.
+  let boardsSaveId: string | null = null;
+  let boardsLoad: { saveId: string; done: Promise<void> } | null = null;
   // The save the loaded tags belong to, and a count of tag writes that have finished, so a reload
   // keeps the tags on screen and never replaces them with a list read before a later write.
   let tagsSaveId: string | null = null;
@@ -115,6 +148,11 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
 
   async function loadCurrentPlayers(saveId: string): Promise<void> {
     const mine = ++loadNumber;
+    if (boardsSaveId !== saveId) {
+      boardsSaveId = null;
+      boardsLoad = null;
+      set({ boards: null, boardsStatus: 'idle', boardsError: null });
+    }
     // Reloading the same save keeps its tags, so tag edits can carry on during the reload.
     set({ players: null, tags: tagsSaveId === saveId ? state.tags : null, status: 'loading', error: null });
     try {
@@ -230,6 +268,63 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
     });
     playerWrites = run.catch(() => undefined);
     return run;
+  }
+
+  function loadCurrentBoards(): Promise<void> {
+    const saveId = state.currentSaveId;
+    if (saveId === null) return Promise.reject(new Error('No save is selected.'));
+    if (boardsSaveId === saveId && state.boards !== null) return Promise.resolve();
+    if (boardsLoad?.saveId === saveId) return boardsLoad.done;
+    set({ boards: null, boardsStatus: 'loading', boardsError: null });
+    // Read after any board write already queued, so the list includes it.
+    const done = boardWrites.then(async () => {
+      try {
+        const list = await boards.loadBoards(saveId);
+        if (saveId !== state.currentSaveId) return;
+        boardsSaveId = saveId;
+        set({ boards: list, boardsStatus: 'ready' });
+      } catch (e) {
+        if (saveId !== state.currentSaveId) return;
+        set({ boardsStatus: 'error', boardsError: messageOf(e) });
+      } finally {
+        if (boardsLoad?.done === done) boardsLoad = null;
+      }
+    });
+    boardsLoad = { saveId, done };
+    return done;
+  }
+
+  /**
+   * Runs a board write after the earlier ones, on the current save's latest boards. The work
+   * returns the boards as they now are; the store takes them unless the owner switched saves
+   * meanwhile. The save is the one current when the change was asked for.
+   */
+  function changeBoards<T>(work: (saveId: string, current: readonly BoardWithId[]) => Promise<{ next: BoardWithId[]; result: T }>): Promise<T> {
+    const saveId = state.currentSaveId;
+    const run = boardWrites.then(async () => {
+      if (saveId === null) throw new Error('No save is selected.');
+      if (saveId !== state.currentSaveId) throw new Error('The save was switched, so the board change was not saved.');
+      const current = state.boards;
+      if (current === null || boardsSaveId !== saveId) throw new Error('The boards have not loaded yet.');
+      const { next, result } = await work(saveId, current);
+      if (saveId === state.currentSaveId && boardsSaveId === saveId) set({ boards: sortBoards(next) });
+      return result;
+    });
+    boardWrites = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  function findBoard(current: readonly BoardWithId[], boardId: string): BoardWithId {
+    const board = current.find((b) => b.id === boardId);
+    if (!board) throw new Error('That board does not exist.');
+    return board;
+  }
+
+  function replaced(current: readonly BoardWithId[], board: BoardWithId): BoardWithId[] {
+    return current.map((b) => (b.id === board.id ? board : b));
   }
 
   async function loadSaves(): Promise<void> {
@@ -367,6 +462,58 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
 
     resetRoles() {
       return state.rolesInvalid ? repairRoles() : changeRoles(resetToBaseline);
+    },
+
+    loadBoards: loadCurrentBoards,
+
+    createBoard(name) {
+      return changeBoards(async (saveId, current) => {
+        const created = await boards.createBoard(saveId, newBoard(current, name));
+        return { next: [...current, created], result: created.id };
+      });
+    },
+
+    renameBoard(boardId, name) {
+      return changeBoards(async (saveId, current) => {
+        const board = renameBoard(current, boardId, name);
+        await boards.updateBoard(saveId, board, ['name']);
+        return { next: replaced(current, board), result: undefined };
+      });
+    },
+
+    moveBoard(boardId, direction) {
+      return changeBoards(async (saveId, current) => {
+        const changes = moveBoard(current, boardId, direction);
+        if (changes.length > 0) await boards.reorderBoards(saveId, changes);
+        const orders = new Map(changes.map((c) => [c.id, c.order]));
+        return { next: current.map((b) => ({ ...b, order: orders.get(b.id) ?? b.order })), result: undefined };
+      });
+    },
+
+    setBoardOptions(boardId, options) {
+      return changeBoards(async (saveId, current) => {
+        const board = { ...findBoard(current, boardId), ...options };
+        const fields = (['cardView', 'snap'] as const).filter((f) => f in options);
+        if (fields.length > 0) await boards.updateBoard(saveId, board, fields);
+        return { next: replaced(current, board), result: undefined };
+      });
+    },
+
+    deleteBoard(boardId) {
+      return changeBoards(async (saveId, current) => {
+        await boards.deleteBoard(saveId, findBoard(current, boardId).id);
+        return { next: current.filter((b) => b.id !== boardId), result: undefined };
+      });
+    },
+
+    editBoard(boardId, change) {
+      return changeBoards(async (saveId, current) => {
+        const board = findBoard(current, boardId);
+        const edit = change(board);
+        if (isEmptyEdit(edit)) return { next: [...current], result: undefined };
+        await boards.editBoardItems(saveId, boardId, edit);
+        return { next: replaced(current, applyItemsEdit(board, edit)), result: undefined };
+      });
     },
   };
 }

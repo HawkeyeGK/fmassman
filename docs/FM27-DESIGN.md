@@ -36,7 +36,7 @@ The step 1 inventory was agreed with the owner on 2026-11-29: every recommendati
 | Tags | `/tags` | Tags | Tags of the current save. Default, Archived and order. An archived tag stays on its players but is not offered when tagging, filtering or importing. The Rostered switch is removed, because status replaces it (owner, 2026-12-01). One table with up/down order, the name, Default and Archived ticks, and Delete; every change saved at once. Archiving turns Default off. Delete asks first, and when players have the tag it says how many and offers Archive instead (owner, 2026-12-02). |
 | Player Tags | `/tag-assignments` | Player Tags | Players × tag checkboxes, plus the position group override. Columns: Name with the group badge, Position group (Automatic from Best Pos, then the ten groups, as on Player Details), then one tick column per tag in display order. An archived tag gets a column, marked (archived), only while some player has it, and its tick shows only on those players' rows, so it can be removed but not added. Status and tag filters, with the tag filter starting on none so every player shows while tagging; name search; sorted by last name; a tag column sorts ticked players first. No column chooser and no bulk action. Each change is saved at once, and only that player's row is greyed out while it saves; a failed save stays listed above the table until dismissed (owner, 2026-12-03). |
 | Roles | `/roles` | Roles | As today, plus a Preferred tick on each role (owner, 2026-12-01). An In / Out of possession / Goalkeepers switch, the role list (Preferred tick on each) beside a weights editor, and every change saved at once. Reset asks first, loads the baseline `roles.json` that ships with the app, and keeps the ticks of roles still in it. If the stored roles fail the check, the page offers Reset to repair them, keeping the ticks it can still read (owner, 2026-12-02). |
-| Boards | `/boards`, `/boards/:boardId` | Miro, Miro Callback | Replaced by Squad Boards built into the app (section 12). No Miro connection. |
+| Boards | `/boards`, `/boards/:boardId` | Miro, Miro Callback | Replaced by Squad Boards built into the app (section 12). No Miro connection. The save's boards as pill tabs with + New board; Rename (inline), move left and right, and Delete (asks first, with the card and heading counts) act on the open board, beside the Cards show view and Snap to grid. `/boards` opens the first board. (Owner, 2026-12-04.) |
 
 Dropped: Positions (positions come from the export; groups are fixed in code), Tactics and
 Tactic Editor (preferred roles replace them; owner, 2026-12-01), the Error page
@@ -761,7 +761,8 @@ interface Board {                 // saves/{saveId}/boards/{boardId}
 }
 ```
 
-- Opening a board is one read, and the players come from the in-memory store. A drop, a
+- The save's boards are read once, when the Boards page first opens in a session (one read per
+  board), and the players come from the in-memory store. A drop, a
   heading edit or a removal is one write, sent once the drag ends. A board of a few hundred cards
   is a few tens of KB, well under the 1 MiB limit.
 - Deleting a player also removes their card from every board in the save.
@@ -770,13 +771,26 @@ interface Board {                 // saves/{saveId}/boards/{boardId}
   card removals are written in one batch. A player who returns goes back to the side list.
 - The existing security rule for everything under a save covers boards.
 
-**Open for the build (not blocking).**
+**Settled for the build (owner, 2026-12-04).**
+- No drag or pan-zoom library: pointer events and one CSS transform, as in the prototype.
+- Card fields: the per-board choice of three views. Roles: Best in and Best out by the Roster's
+  rule, with score and "±". Contract and playing time: salary, expiry (amber within a year),
+  playing time with Loan. Registration: age and positions.
+- Chips on every card: derived chips first, worked out from player data and never stored ("No
+  contract", and "Expiring" for a contract ending within a year of the save's latest in-game
+  date), in amber; then the player's unarchived tags in tag order, in grey. No under-21 chip.
+- The side list shows Roster and Scouted (both on) and the tag filter starting on the default
+  tags, with name search, sorted by last name.
+- Removing: the Delete key, or the Remove from board button, which acts on the selection.
+- Each card is its own field in `cards`, so a write changes only the cards it names; headings are
+  written as the whole list. The last write wins if two tabs edit one board's headings at once,
+  which is accepted for one user.
+- A card whose player is no longer in the save is not drawn.
+
+**Open (not blocking).**
 - Tag colours: not in the Tags page (owner, 2026-12-02); can be added later as a field on `Tag`.
-- Derived tags shown on cards, worked out from player data and never stored. Possible now:
-  under 21, no contract, contract expiring within a year, playing time. Needs fields not yet
-  captured: EU citizen and homegrown (nationality and club history; BUSINESS-RULES, Undecided).
-- Card fields: whether the per-board choice of three views is enough, or fields are picked one
-  by one.
+- Derived tags needing fields not yet captured: EU citizen and homegrown (nationality and club
+  history; BUSINESS-RULES, Undecided).
 - Undo, multi-board actions (copy a board), and grouping frames: later, as the feature grows.
 
 Issues #75, #76 and #77 (Miro scaling, bulk sync, unrostered handling) are made unnecessary by

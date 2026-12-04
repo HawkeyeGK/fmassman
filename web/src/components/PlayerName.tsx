@@ -12,13 +12,25 @@ const NAME_CLASS: Partial<Record<PlayerStatus, string>> = {
   scoutedCuts: styles.cut,
 };
 
-export function PlayerName({ player }: { player: Pick<Player, 'uniqueId' | 'name' | 'status' | 'positionGroup'> }) {
+/** link: false shows the name without a link, as on the player's own page. */
+export function PlayerName({
+  player,
+  link = true,
+}: {
+  player: Pick<Player, 'uniqueId' | 'name' | 'status' | 'positionGroup'>;
+  link?: boolean;
+}) {
   const code = groupCode(player.positionGroup);
+  const nameClass = `${styles.name} ${NAME_CLASS[player.status] ?? ''}`;
   return (
     <span className={styles.nameCell}>
-      <Link to={`/player/${encodeURIComponent(player.uniqueId)}`} className={`${styles.name} ${NAME_CLASS[player.status] ?? ''}`}>
-        {player.name}
-      </Link>
+      {link ? (
+        <Link to={`/player/${encodeURIComponent(player.uniqueId)}`} className={nameClass}>
+          {player.name}
+        </Link>
+      ) : (
+        <span className={nameClass}>{player.name}</span>
+      )}
       {code && (
         <span className={`${styles.badge} ${styles[`group${code}`] ?? ''}`} title={player.positionGroup ?? undefined}>
           {code}

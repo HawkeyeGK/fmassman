@@ -13,10 +13,11 @@ import { cellText } from '../matrix/matrixModel';
 import { rosterRow, usDate, type BestRole } from '../roster/rosterRows';
 import { attrDisplay, attrSections, colourScale, gridRows, heightText } from './playerModel';
 import styles from './PlayerPage.module.css';
+import { PlayerSettings } from './PlayerSettings';
 
-// Player Details, read-only (docs/FM27-DESIGN.md section 1; owner decisions, 2026-12-03): the
-// profile, the attributes in the game's layout, and the player's fit for every role. The edits
-// (tags, position group, status, Delete) come in a later PR.
+// Player Details (docs/FM27-DESIGN.md section 1; owner decisions, 2026-12-03): the profile, the
+// settings panel (status, position group, tags, Delete), the attributes in the game's layout, and
+// the player's fit for every role.
 
 const TIER_CLASS: Record<Tier, string> = {
   gold: styles.gold!,
@@ -86,7 +87,7 @@ export function PlayerPage() {
 }
 
 function PlayerDetails({ player, players }: { player: Player; players: ReadonlyMap<string, Player> }) {
-  const { roles, rolesStatus, saves, currentSaveId } = useAppState();
+  const { roles, rolesStatus, saves, currentSaveId, tags } = useAppState();
   const [phase, setPhase] = useState<Phase>('InPossession');
   const lastGameDate = saves?.find((s) => s.id === currentSaveId)?.lastGameDate;
 
@@ -168,6 +169,8 @@ function PlayerDetails({ player, players }: { player: Player; players: ReadonlyM
           </dl>
         </div>
       </div>
+
+      {tags && <PlayerSettings player={player} tags={tags} />}
 
       <h2>Attributes</h2>
       <div className={styles.attrs}>

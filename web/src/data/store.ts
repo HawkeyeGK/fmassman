@@ -1,6 +1,7 @@
 import type { ImportPlan } from './importPlan';
 import { saveImport } from './imports';
-import { loadPlayers, writePlayer } from './players';
+import type { PlayerEdit } from './playerEdits';
+import { deletePlayer, loadPlayers, updatePlayer, writePlayer } from './players';
 import { readablePreferred, resetToBaseline } from './roleConfig';
 import { InvalidStoredRolesError, loadRoles, loadStoredRolesUnchecked, saveRoles } from './roles';
 import * as saves from './saves';
@@ -52,6 +53,14 @@ export interface AppStore {
   reloadPlayers(): Promise<void>;
   putPlayer(player: PlayerInput): Promise<void>;
   /**
+   * Changes some fields of a player in the current save. Edits run one at a time, each worked out
+   * from the player the earlier ones left, so quick clicks are never lost. A failed edit leaves
+   * the player as it was.
+   */
+  editPlayer(uniqueId: string, change: (player: Player) => PlayerEdit): Promise<void>;
+  /** Deletes a player of the current save and their attribute history. */
+  deletePlayer(uniqueId: string): Promise<void>;
+  /**
    * Saves an import planned for the given save, then reads the save and its players again.
    * Refused when that save is no longer the current one.
    */
@@ -93,6 +102,7 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
   // The tails of the queues of roles writes and tag writes.
   let rolesWrites: Promise<void> = Promise.resolve();
   let tagWrites: Promise<void> = Promise.resolve();
+  let playerWrites: Promise<void> = Promise.resolve();
   // The save the loaded tags belong to, and a count of tag writes that have finished, so a reload
   // keeps the tags on screen and never replaces them with a list read before a later write.
   let tagsSaveId: string | null = null;
@@ -198,6 +208,30 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
     return tag;
   }
 
+  /**
+   * Runs a player write after the earlier ones, on the current save's latest copy of the player.
+   * The save is the one current when the change was asked for, so a queued change never lands in
+   * a save switched to later. The work returns the player as stored, or null once deleted.
+   */
+  function changePlayer(uniqueId: string, work: (saveId: string, player: Player) => Promise<Player | null>): Promise<void> {
+    const saveId = state.currentSaveId;
+    const run = playerWrites.then(async () => {
+      if (saveId === null) throw new Error('No save is selected.');
+      if (saveId !== state.currentSaveId) throw new Error('The save was switched, so the change was not saved.');
+      const player = state.players?.get(uniqueId);
+      if (!player) throw new Error('That player is not in the current save.');
+      const stored = await work(saveId, player);
+      // Skip the store update if the owner switched saves while the write was in flight.
+      if (saveId !== state.currentSaveId || state.players === null) return;
+      const next = new Map(state.players);
+      if (stored === null) next.delete(uniqueId);
+      else next.set(uniqueId, stored);
+      set({ players: next });
+    });
+    playerWrites = run.catch(() => undefined);
+    return run;
+  }
+
   async function loadSaves(): Promise<void> {
     set({ status: 'loading', error: null });
     try {
@@ -259,6 +293,17 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
       const next = new Map(state.players);
       next.set(stored.uniqueId, stored);
       set({ players: next });
+    },
+
+    editPlayer(uniqueId, change) {
+      return changePlayer(uniqueId, (saveId, player) => updatePlayer(saveId, uniqueId, change(player)));
+    },
+
+    deletePlayer(uniqueId) {
+      return changePlayer(uniqueId, async (saveId) => {
+        await deletePlayer(saveId, uniqueId);
+        return null;
+      });
     },
 
     async importPlayers(saveId, plan, fileName) {

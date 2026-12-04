@@ -5,7 +5,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc, type Firestore } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
 const OWNER_EMAIL = 'jasonrnash@gmail.com';
@@ -106,5 +106,43 @@ describe('firestore.rules', () => {
     for (const status of ['roster', 'released', 'scouted', 'scoutedCuts']) {
       await assertSucceeds(setDoc(doc(owner(), 'saves/s1/players/p1'), { ...player, status }));
     }
+  });
+
+  // Player Details edits change only some fields; the status check runs on the merged player.
+  it('rules_AllowPartialPlayerUpdate_WhenStatusStaysValid', async () => {
+    await seed('saves/s1/players/p1', player);
+    await assertSucceeds(updateDoc(doc(owner(), 'saves/s1/players/p1'), { tagIds: ['t1'] }));
+    await assertSucceeds(updateDoc(doc(owner(), 'saves/s1/players/p1'), { status: 'released' }));
+  });
+
+  it('rules_RefusePartialPlayerUpdate_WhenStatusInvalid', async () => {
+    await seed('saves/s1/players/p1', player);
+    await assertFails(updateDoc(doc(owner(), 'saves/s1/players/p1'), { status: 'squad' }));
+  });
+
+  it('rules_RefusePartialPlayerUpdate_ByOtherUser', async () => {
+    await seed('saves/s1/players/p1', player);
+    await assertFails(updateDoc(doc(otherUser(), 'saves/s1/players/p1'), { tagIds: ['t1'] }));
+  });
+
+  // Delete removes the player and their history in one batch.
+  it('rules_AllowOwnerToDeletePlayerAndHistoryTogether', async () => {
+    await seed('saves/s1/players/p1', player);
+    await seed('saves/s1/attributeHistory/p1', { byDate: {} });
+    const db = owner();
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'saves/s1/players/p1'));
+    batch.delete(doc(db, 'saves/s1/attributeHistory/p1'));
+    await assertSucceeds(batch.commit());
+  });
+
+  it('rules_RefuseOtherUserDeletingPlayerAndHistoryTogether', async () => {
+    await seed('saves/s1/players/p1', player);
+    await seed('saves/s1/attributeHistory/p1', { byDate: {} });
+    const db = otherUser();
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'saves/s1/players/p1'));
+    batch.delete(doc(db, 'saves/s1/attributeHistory/p1'));
+    await assertFails(batch.commit());
   });
 });

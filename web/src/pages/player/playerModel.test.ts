@@ -5,7 +5,7 @@ import { roleFits } from '../../calc/roleFit';
 import { baselineRoles, toCalcRoles } from '../../data/roleConfig';
 import { testPlayer } from '../../data/testing/fixtures';
 import type { Player, PlayerInput, StoredRole } from '../../data/types';
-import { attrDisplay, attrSections, colourScale, gridRows, heightText } from './playerModel';
+import { attrDisplay, attrSections, colourScale, gridRows, heightText, tagsShown } from './playerModel';
 
 function player(id: string, overrides: Partial<PlayerInput> = {}): Player {
   return { ...testPlayer(id, overrides), updatedAt: { toMillis: () => 0 } as Player['updatedAt'] };
@@ -48,6 +48,14 @@ describe('playerModel', () => {
     expect(attrDisplay(15)).toEqual({ text: '15', kind: 'exact' });
     expect(attrDisplay({ lo: 13, hi: 18 })).toEqual({ text: '13–18', kind: 'range' });
     expect(attrDisplay({ lo: 1, hi: 20 })).toEqual({ text: '–', kind: 'unknown' });
+  });
+
+  it('tagsShown_OffersUnarchivedTagsAndArchivedOnesThePlayerHas', () => {
+    const tag = (id: string, isArchived: boolean, order: number) => ({ id, name: id, isDefault: false, isArchived, order });
+    const tags = [tag('first', false, 0), tag('old', true, 1), tag('gone', true, 2), tag('loans', false, 3)];
+    const shown = tagsShown(tags, player('1', { tagIds: ['old'] }));
+    expect(shown.map((t) => t.id)).toEqual(['first', 'old', 'loans']);
+    expect(tagsShown(tags, player('2', { tagIds: [] })).map((t) => t.id)).toEqual(['first', 'loans']);
   });
 
   it('heightText_UsesFeetAndInches', () => {

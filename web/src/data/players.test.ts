@@ -1,5 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { loadPlayers, writePlayer } from './players';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { firebase } from './firebase';
+import { deletePlayer, loadPlayers, updatePlayer, writePlayer } from './players';
 import { createSave } from './saves';
 import { clearFirestore, signInAs, signOutTestUser } from './testing/emulator';
 import { testPlayer } from './testing/fixtures';
@@ -55,5 +57,47 @@ describe('players', () => {
 
   it('loadPlayers_ReturnsEmpty_WhenSaveHasNoPlayers', async () => {
     expect(await loadPlayers(saveId)).toEqual([]);
+  });
+
+  it('updatePlayer_ChangesOnlyTheGivenFields', async () => {
+    const before = await writePlayer(saveId, testPlayer('101', { personality: 'Driven', tagIds: ['a'] }));
+    const stored = await updatePlayer(saveId, '101', { status: 'released', tagIds: ['a', 'b'] });
+
+    expect(stored.status).toBe('released');
+    expect(stored.tagIds).toEqual(['a', 'b']);
+    expect(stored.personality).toBe('Driven');
+    expect(stored.attrs).toEqual(before.attrs);
+    expect(stored.updatedAt.toMillis()).toBeGreaterThanOrEqual(before.updatedAt.toMillis());
+  });
+
+  it('updatePlayer_Throws_WhenEditInvalid', async () => {
+    await writePlayer(saveId, testPlayer('101'));
+    await expect(updatePlayer(saveId, '101', { status: 'loaned' as never })).rejects.toThrow(
+      'Player 101 was not changed: status loaned is not allowed.',
+    );
+    expect((await loadPlayers(saveId))[0]?.status).toBe('roster');
+  });
+
+  it('updatePlayer_Throws_WhenPlayerNotStored', async () => {
+    await expect(updatePlayer(saveId, 'missing', { status: 'released' })).rejects.toThrow();
+    expect(await loadPlayers(saveId)).toEqual([]);
+  });
+
+  it('deletePlayer_RemovesThePlayerAndTheirHistory', async () => {
+    await writePlayer(saveId, testPlayer('101'));
+    await writePlayer(saveId, testPlayer('102'));
+    const db = firebase().db;
+    await setDoc(doc(db, 'saves', saveId, 'attributeHistory', '101'), { byDate: { '2026-08-01': testPlayer('101').attrs } });
+    await setDoc(doc(db, 'saves', saveId, 'attributeHistory', '102'), { byDate: { '2026-08-01': testPlayer('102').attrs } });
+
+    await deletePlayer(saveId, '101');
+
+    expect((await loadPlayers(saveId)).map((p) => p.uniqueId)).toEqual(['102']);
+    expect((await getDoc(doc(db, 'saves', saveId, 'attributeHistory', '101'))).exists()).toBe(false);
+    expect((await getDoc(doc(db, 'saves', saveId, 'attributeHistory', '102'))).exists()).toBe(true);
+  });
+
+  it('deletePlayer_Throws_WhenIdUnusable', async () => {
+    await expect(deletePlayer(saveId, 'a/b')).rejects.toThrow('That player id cannot be used.');
   });
 });

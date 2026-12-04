@@ -4,7 +4,7 @@ import { heatScale, type HeatScale } from '../../calc/heatmap';
 import { roleFits, type Phase } from '../../calc/roleFit';
 import type { Score } from '../../calc/score';
 import { toCalcRoles } from '../../data/roleConfig';
-import type { Player, StoredRole } from '../../data/types';
+import type { Player, StoredRole, TagWithId } from '../../data/types';
 
 // What Player Details shows besides the Roster's profile row: the attributes in the game's
 // layout, the role grid and its colours (docs/FM27-DESIGN.md sections 1 and 7.1; owner
@@ -42,6 +42,15 @@ export function attrDisplay(attr: Attr): AttrDisplay {
   if (typeof attr === 'number') return { text: String(attr), kind: 'exact' };
   if (attr.lo === 1 && attr.hi === 20) return { text: '–', kind: 'unknown' };
   return { text: `${attr.lo}–${attr.hi}`, kind: 'range' };
+}
+
+/**
+ * The tags offered in the settings panel, in display order: every unarchived tag, plus any
+ * archived tag the player still has, so it can be removed (BUSINESS-RULES section 5; owner
+ * decision, 2026-12-03).
+ */
+export function tagsShown(tags: readonly TagWithId[], player: Pick<Player, 'tagIds'>): TagWithId[] {
+  return tags.filter((t) => !t.isArchived || player.tagIds.includes(t.id));
 }
 
 /** Height in feet and inches, as the game shows it: 76 is 6'4". */

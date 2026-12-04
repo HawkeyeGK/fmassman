@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CATEGORY_ORDER } from '../../calc/categories';
 import { STATUS_LABELS } from '../../components/playerFilter';
+import { PositionGroupSelect } from '../../components/PositionGroupSelect';
 import { chooseGroup, setTag, type PlayerEdit } from '../../data/playerEdits';
 import { useAppStore } from '../../data/StoreProvider';
 import { PLAYER_STATUSES, type Player, type PlayerStatus, type TagWithId } from '../../data/types';
-import { positionGroupOf } from '../../import/fields';
 import { tagsShown } from './playerModel';
 import styles from './PlayerSettings.module.css';
 
@@ -73,7 +72,6 @@ export function PlayerSettings({ player, tags }: { player: Player; tags: readonl
   // The controls are greyed out while a change is being saved, then show the stored value
   // (owner decision, 2026-12-03).
   const busy = saving > 0;
-  const automatic = positionGroupOf(player.bestPos);
   const shownTags = tagsShown(tags, player);
 
   return (
@@ -100,21 +98,7 @@ export function PlayerSettings({ player, tags }: { player: Player; tags: readonl
         </label>
         <label className={styles.field}>
           Position group
-          <select
-            value={player.positionGroupSetByOwner ? (player.positionGroup ?? '') : ''}
-            disabled={busy}
-            onChange={(e) => {
-              const group = e.target.value === '' ? null : e.target.value;
-              edit((p) => chooseGroup(p, group));
-            }}
-          >
-            <option value="">Automatic (from Best Pos: {automatic ?? 'no group'})</option>
-            {CATEGORY_ORDER.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
+          <PositionGroupSelect player={player} disabled={busy} onChoose={(group) => edit((p) => chooseGroup(p, group))} />
         </label>
         <span className="muted" aria-live="polite">
           {busy ? 'Saving…' : ''}

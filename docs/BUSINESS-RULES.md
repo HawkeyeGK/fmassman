@@ -190,7 +190,8 @@ The owner wants to try different approaches here before settling on one. *(Owner
   filter starts on the default tags, or on none if no tag is a default, and no tags selected
   means any tag, so untagged players still show. *(Owner decision, 2026-12-01)* With tags
   selected, a player shows when they have any of them. *(Owner decision, 2026-12-03: kept from
-  the previous version)*
+  the previous version)* On Player Tags the tag filter starts on none, so every player shows while
+  tagging. *(Owner decision, 2026-12-03)*
 - An import can apply one or more of the save's tags to every player in it. This only adds tags;
   it never removes tags a player already has. Choosing no tags is allowed.
   *(Owner decision, 2026-12-01)* No tag starts ticked. *(Owner decision, 2026-12-03)*

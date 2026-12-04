@@ -167,6 +167,12 @@ The owner wants to try different approaches here before settling on one. *(Owner
   no preferred role applies to the player in a phase, for example a goalkeeper when only outfield
   roles are preferred, or when no role is preferred, the best of all roles is shown, marked as
   not one of the preferred roles. *(Owner decision, 2026-12-03)*
+- On Role Pairs, Best fit for a position group picks the in-possession and out-of-possession pair
+  with the highest average score across the group's players that the status and tag filters
+  show. It runs again whenever the group, the filters or My roles change. With My roles on, it
+  tries each phase's preferred roles, or all of that phase's roles if none is preferred.
+  Goalkeepers are matched only with goalkeeper roles, and other players only with outfield roles;
+  a pair never mixes the two. *(Owner decision, 2026-12-03)*
 - Reset keeps which roles are preferred, for every role that is still in the baseline. A role new
   to the baseline starts as not preferred. *(Owner decision, 2026-12-01)*
 

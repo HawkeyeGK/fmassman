@@ -9,7 +9,7 @@ step 8. The FM27 architecture, including the Firestore collections and document 
 docs/FM27-DESIGN.md until then. At step 8 the .NET code is removed, this file is rewritten from
 the design, and FM27-DESIGN.md is deleted (owner decision, 2026-12-01).
 
-Built so far for FM27 (cutover step 5, PR #83, step 6, and step 7 PRs A to F):
+Built so far for FM27 (cutover step 5, PR #83, step 6, and step 7 PRs A to G):
 - `web/`: the React, Vite and TypeScript app. `src/calc` holds the calculations ported from
   Shared, tested against the golden fixture, the personality and playing-time ranks, the heatmap
   colour scale, and the first/last name split; `src/import` parses squad and shortlist exports with Papa Parse into
@@ -19,8 +19,8 @@ Built so far for FM27 (cutover step 5, PR #83, step 6, and step 7 PRs A to F):
   player, roles and tag write checks, and the in-memory store (tested against the emulators);
   `src/components` holds the shared table (TanStack Table, with name search, an optional column
   chooser and heatmap columns), the player name cell, and the status and tag filters;
-  `src/auth` handles Google sign-in; the Roster, Role Matrix, Saves, Roles, Tags and Import
-  pages are built and the other pages are placeholders.
+  `src/auth` handles Google sign-in; the Roster, Role Matrix, Role Pairs, Saves, Roles, Tags and
+  Import pages are built and the other pages are placeholders.
 - `firestore.rules` and `tests/rules/`: owner-only access, tested in the Firestore emulator.
 - `firebase.json`, `.firebaserc`, `scripts/`: Firebase config and the emulator and JDK scripts.
 - `.github/workflows/ci.yml` and `.github/dependabot.yml`: CI and dependency updates.

@@ -9,19 +9,20 @@ step 8. The FM27 architecture, including the Firestore collections and document 
 docs/FM27-DESIGN.md until then. At step 8 the .NET code is removed, this file is rewritten from
 the design, and FM27-DESIGN.md is deleted (owner decision, 2026-12-01).
 
-Built so far for FM27 (cutover step 5, PR #83, step 6, and step 7 PRs A to I):
+Built so far for FM27 (cutover step 5, PR #83, step 6, and step 7 PRs A to J):
 - `web/`: the React, Vite and TypeScript app. `src/calc` holds the calculations ported from
   Shared, tested against the golden fixture, the personality and playing-time ranks, the heatmap
   colour scale, and the first/last name split; `src/import` parses squad and shortlist exports with Papa Parse into
   imported players and skipped rows, without Firebase or React, tested against sample exports in
   `src/import/__fixtures__`; `src/data` connects to Firebase, checks access, and holds the
-  stored-document types, saves, players, roles, tags and imports modules, the import plan, the
-  player, player edit, roles and tag write checks, and the in-memory store (tested against the emulators);
+  stored-document types, saves, players, roles, tags, boards and imports modules, the import plan, the
+  player, player edit, roles, tag and board write checks, and the in-memory store (tested against the emulators);
   `src/components` holds the shared table (TanStack Table, with name search, an optional column
   chooser and heatmap columns), the player name cell, the position group dropdown, and the
   status and tag filters; `src/auth` handles Google sign-in; the Roster, Role Matrix, Role Pairs,
-  Player Details, Player Tags, Saves, Roles, Tags and Import pages are built and Boards is a
-  placeholder.
+  Player Details, Player Tags, Boards, Saves, Roles, Tags and Import pages are built. Boards has
+  no drag or pan-zoom library: `src/pages/boards` holds the board maths (snap, zoom, Fit, box
+  selection) and the card views as plain functions, and the canvas handles pointer events itself.
 - `firestore.rules` and `tests/rules/`: owner-only access, tested in the Firestore emulator.
 - `firebase.json`, `.firebaserc`, `scripts/`: Firebase config and the emulator and JDK scripts.
 - `.github/workflows/ci.yml` and `.github/dependabot.yml`: CI and dependency updates.

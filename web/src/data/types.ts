@@ -70,6 +70,30 @@ export interface TagWithId extends Tag {
   id: string;
 }
 
+export const CARD_VIEWS = ['roles', 'contract', 'registration'] as const;
+export type CardView = (typeof CARD_VIEWS)[number];
+
+export interface BoardPoint {
+  x: number;
+  y: number;
+}
+
+export interface BoardHeading extends BoardPoint {
+  id: string;
+  text: string;
+}
+
+/** saves/{saveId}/boards/{boardId}: one squad board (docs/FM27-DESIGN.md section 12). */
+export interface Board {
+  name: string;
+  order: number; // tab order
+  cardView: CardView;
+  snap: boolean;
+  cards: Record<string, BoardPoint>; // key: player uniqueId
+  headings: BoardHeading[];
+  updatedAt: Timestamp;
+}
+
 /** One role as stored in config/roles. Weights are whole numbers from 1 to 10 (BUSINESS-RULES section 4). */
 export interface StoredRole {
   id: string;

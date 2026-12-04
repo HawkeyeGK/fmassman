@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { signInWithGoogle, signOutOfApp, useSession } from './auth/useSession';
 import { StoreProvider, useAppState } from './data/StoreProvider';
+import { BoardsPage } from './pages/boards/BoardsPage';
 import { ImportPage } from './pages/import/ImportPage';
 import { MatrixPage } from './pages/matrix/MatrixPage';
 import { PairsPage } from './pages/pairs/PairsPage';
@@ -32,6 +33,7 @@ const BUILT: Partial<Record<(typeof PAGES)[number]['path'], () => ReactNode>> = 
   '/': RosterPage,
   '/matrix': MatrixPage,
   '/role-pairs': PairsPage,
+  '/boards': BoardsPage,
   '/import': ImportPage,
   '/tags': TagsPage,
   '/tag-assignments': TagAssignmentsPage,
@@ -110,7 +112,8 @@ function Shell() {
         <CurrentSave />
         <nav>
           {PAGES.map((p) => (
-            <NavLink key={p.path} to={p.path} end className="pill">
+            // Boards stays highlighted on a board's own address, /boards/:boardId.
+            <NavLink key={p.path} to={p.path} end={p.path !== '/boards'} className="pill">
               {p.label}
             </NavLink>
           ))}
@@ -129,7 +132,7 @@ function Shell() {
           <Route path="/saves" element={<SavesPage />} />
           <Route path="/boards/:boardId" element={
               <NeedsSave>
-                <Placeholder title="Boards" />
+                <BoardsPage />
               </NeedsSave>
             }
           />

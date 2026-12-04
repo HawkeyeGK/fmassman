@@ -10,6 +10,7 @@ import { PlayerPage } from './pages/player/PlayerPage';
 import { RolesPage } from './pages/roles/RolesPage';
 import { RosterPage } from './pages/roster/RosterPage';
 import { SavesPage } from './pages/saves/SavesPage';
+import { TagAssignmentsPage } from './pages/tagAssignments/TagAssignmentsPage';
 import { TagsPage } from './pages/tags/TagsPage';
 
 // The pages agreed in docs/FM27-DESIGN.md section 1. Each is built in its own feature PR
@@ -33,6 +34,7 @@ const BUILT: Partial<Record<(typeof PAGES)[number]['path'], () => ReactNode>> = 
   '/role-pairs': PairsPage,
   '/import': ImportPage,
   '/tags': TagsPage,
+  '/tag-assignments': TagAssignmentsPage,
   '/roles': RolesPage,
 };
 

@@ -1,0 +1,42 @@
+.group {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  color-scheme: dark;
+}
+
+/* A tick sits in the middle of its tag column. */
+.tick {
+  display: block;
+  text-align: center;
+}
+
+.tick input {
+  accent-color: var(--accent);
+}
+
+/* Greyed-out controls while that player's change is saving. */
+.group:disabled,
+.tick input:disabled {
+  opacity: 0.5;
+}
+
+.status {
+  min-height: 1.2em;
+  margin: 0.25rem 0;
+  color: var(--muted);
+}
+
+.errors {
+  margin: 0.25rem 0 0.5rem;
+  padding: 0;
+  list-style: none;
+  color: var(--danger);
+}
+
+.errors li + li {
+  margin-top: 0.25rem;
+}

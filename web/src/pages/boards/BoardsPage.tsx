@@ -20,8 +20,11 @@ function messageOf(e: unknown): string {
 
 function DeleteDialog({ board, onClose, onDelete }: { board: BoardWithId | null; onClose: () => void; onDelete: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  // Open while a board is waiting to be deleted, closed otherwise. The page stays mounted when
+  // it moves to another board, so the dialog must never reopen for a board already handled.
   useEffect(() => {
     if (board && !dialog.current?.open) dialog.current?.showModal();
+    if (!board && dialog.current?.open) dialog.current.close();
   }, [board]);
   const cards = board ? Object.keys(board.cards).length : 0;
   const headings = board?.headings.length ?? 0;
@@ -197,7 +200,12 @@ export function BoardsPage() {
             >
               ▶
             </button>
-            <button type="button" className={`pill ${styles.danger}`} disabled={busy > 0} onClick={() => setDeleting(board)}>
+            <button
+              type="button"
+              className={`pill ${styles.danger}`}
+              disabled={busy > 0 || naming !== null}
+              onClick={() => setDeleting(board)}
+            >
               Delete
             </button>
             <span className={styles.sep} />
@@ -271,6 +279,7 @@ export function BoardsPage() {
         onDelete={() => {
           const target = deleting;
           if (!target) return;
+          setDeleting(null);
           void run(store.deleteBoard(target.id).then(() => true)).then((ok) => {
             if (!ok) return;
             forgetView(window.localStorage, target.id);

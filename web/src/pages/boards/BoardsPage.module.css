@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   /* The page fills the window below the app header, so the board gets the rest. */
-  height: calc(100vh - 5.5rem);
+  height: calc(100vh - 6rem);
   min-height: 24rem;
   gap: 0.5rem;
 }

@@ -85,7 +85,11 @@ export function PlayerSettings({ player, tags }: { player: Player; tags: readonl
           <select
             value={player.status}
             disabled={busy}
-            onChange={(e) => edit(() => ({ status: e.target.value as PlayerStatus }))}
+            onChange={(e) => {
+              // Read the choice now: the edit runs later, after React has put the select back.
+              const status = e.target.value as PlayerStatus;
+              edit(() => ({ status }));
+            }}
           >
             {PLAYER_STATUSES.map((s) => (
               <option key={s} value={s}>

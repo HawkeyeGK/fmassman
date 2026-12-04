@@ -1,6 +1,6 @@
 import { CATEGORY_ORDER } from '../calc/categories';
 import { positionGroupOf } from '../import/fields';
-import { PLAYER_STATUSES, type Player } from './types';
+import { PLAYER_STATUSES, type Player, type TagWithId } from './types';
 
 // The owner's edits on Player Details: status, tags and the position group override
 // (docs/BUSINESS-RULES.md sections 2, 5 and 6; owner decisions, 2026-12-03). An edit names only
@@ -33,6 +33,26 @@ function validTagIds(v: unknown): boolean {
     v.every((t) => typeof t === 'string' && t.trim() !== '' && !t.includes('/')) &&
     new Set(v).size === v.length
   );
+}
+
+/**
+ * Problems with the tags an edit adds to a player, checked against the save's tags. Only added tags
+ * are checked, so a player can keep, and the owner can remove, an archived tag or one whose tag
+ * was deleted (BUSINESS-RULES section 5).
+ */
+export function addedTagProblems(
+  before: readonly string[],
+  after: readonly string[],
+  saveTags: readonly TagWithId[],
+): string[] {
+  const problems: string[] = [];
+  for (const id of after) {
+    if (before.includes(id)) continue;
+    const tag = saveTags.find((t) => t.id === id);
+    if (!tag) problems.push(`tag ${id} is not in this save`);
+    else if (tag.isArchived) problems.push(`tag ${tag.name} is archived`);
+  }
+  return problems;
 }
 
 /** Every problem with an edit; empty when it can be written. */

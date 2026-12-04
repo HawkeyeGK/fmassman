@@ -1,6 +1,7 @@
 import {
   applyItemsEdit,
   isEmptyEdit,
+  leavesBoards,
   moveBoard,
   newBoard,
   renameBoard,
@@ -70,10 +71,11 @@ export interface AppStore {
   /**
    * Changes some fields of a player in the current save. Edits run one at a time, each worked out
    * from the player the earlier ones left, so quick clicks are never lost. A failed edit leaves
-   * the player as it was.
+   * the player as it was. A change to Released or Scouted Cuts also takes the player's cards off
+   * every board (BUSINESS-RULES section 7).
    */
   editPlayer(uniqueId: string, change: (player: Player) => PlayerEdit): Promise<void>;
-  /** Deletes a player of the current save and their attribute history. */
+  /** Deletes a player of the current save, their attribute history and their cards on boards. */
   deletePlayer(uniqueId: string): Promise<void>;
   /**
    * Saves an import planned for the given save, then reads the save and its players again.
@@ -317,6 +319,21 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
     return run;
   }
 
+  /**
+   * Takes a player's card off the loaded boards after the player's write has removed it from
+   * Firestore. It runs in the board queue, so a board write already in flight cannot put the card
+   * back in the store. A boards load still running may have read the card before it was removed,
+   * so it is waited for first. Nothing to do when the save's boards are not loaded.
+   */
+  async function dropCards(saveId: string, uniqueId: string): Promise<void> {
+    if (boardsLoad?.saveId === saveId) await boardsLoad.done;
+    if (boardsSaveId !== saveId || state.boards === null) return;
+    await changeBoards(async (_saveId, current) => ({
+      next: current.map((b) => (Object.hasOwn(b.cards, uniqueId) ? applyItemsEdit(b, { remove: [uniqueId] }) : b)),
+      result: undefined,
+    })).catch(() => undefined);
+  }
+
   function findBoard(current: readonly BoardWithId[], boardId: string): BoardWithId {
     const board = current.find((b) => b.id === boardId);
     if (!board) throw new Error('That board does not exist.');
@@ -391,12 +408,18 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
     },
 
     editPlayer(uniqueId, change) {
-      return changePlayer(uniqueId, (saveId, player) => updatePlayer(saveId, uniqueId, change(player)));
+      return changePlayer(uniqueId, async (saveId, player) => {
+        const edit = change(player);
+        const stored = await updatePlayer(saveId, uniqueId, edit);
+        if (leavesBoards(edit.status)) await dropCards(saveId, uniqueId);
+        return stored;
+      });
     },
 
     deletePlayer(uniqueId) {
       return changePlayer(uniqueId, async (saveId) => {
         await deletePlayer(saveId, uniqueId);
+        await dropCards(saveId, uniqueId);
         return null;
       });
     },

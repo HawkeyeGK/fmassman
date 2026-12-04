@@ -114,7 +114,7 @@ function RoleEditor({ role, onChange }: { role: StoredRole; onChange: ChangeRole
           {weighted.map(([attr, weight]) => (
             <tr key={attr}>
               <td>{attrLabel(attr)}</td>
-              <td>
+              <td className={styles.weightCell}>
                 <WeightInput attr={attr} weight={weight} onSave={(w) => onChange((roles) => setWeight(roles, role.id, attr, w))} />
               </td>
               <td>

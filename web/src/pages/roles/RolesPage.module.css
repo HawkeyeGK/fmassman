@@ -139,8 +139,17 @@
   color: var(--danger);
 }
 
+/* A fixed width, with the invalid-weight message wrapping under the box, so the message never
+   widens the column and the Remove buttons stay put (issue #88). */
+.weightCell {
+  width: 10rem;
+}
+
 .weights .error {
-  margin: 0 0 0 0.5rem;
+  display: block;
+  margin: 0.2rem 0 0;
+  white-space: normal;
+  font-size: 0.85em;
 }
 
 /* Visually hidden, still read by screen readers. */

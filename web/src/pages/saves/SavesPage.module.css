@@ -51,9 +51,18 @@
   font-weight: 600;
 }
 
+/* Stays inside the first column on narrow windows: the box shrinks and the buttons wrap
+   (issue #86). */
 .rename {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
+  min-width: 0;
+}
+
+.rename input {
+  flex: 1 1 8rem;
+  min-width: 0;
 }
 
 .actions {

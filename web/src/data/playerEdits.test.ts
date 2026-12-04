@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseGroup, editProblems, setTag } from './playerEdits';
+import { addedTagProblems, chooseGroup, editProblems, setTag } from './playerEdits';
 import { testPlayer } from './testing/fixtures';
 
 describe('playerEdits', () => {
@@ -53,6 +53,30 @@ describe('playerEdits', () => {
     expect(editProblems({ tagIds: ['a', 'a'] })).toEqual(['tagIds must be distinct tag ids']);
     expect(editProblems({ tagIds: [''] })).toEqual(['tagIds must be distinct tag ids']);
     expect(editProblems({ tagIds: 'a' as never })).toEqual(['tagIds must be distinct tag ids']);
+  });
+
+  const saveTags = [
+    { id: 'active', name: 'First Team', isDefault: false, isArchived: false, order: 0 },
+    { id: 'old', name: 'Old', isDefault: false, isArchived: true, order: 1 },
+  ];
+
+  it('addedTagProblems_AcceptsActiveTagsAndRemovals', () => {
+    expect(addedTagProblems([], ['active'], saveTags)).toEqual([]);
+    expect(addedTagProblems(['active', 'old'], ['active'], saveTags)).toEqual([]);
+    expect(addedTagProblems(['old'], [], saveTags)).toEqual([]);
+  });
+
+  it('addedTagProblems_KeepsATagAlreadyOnThePlayer_WhenArchivedOrGone', () => {
+    // A player keeps an archived tag until the owner removes it (BUSINESS-RULES section 5).
+    expect(addedTagProblems(['old', 'gone'], ['old', 'gone', 'active'], saveTags)).toEqual([]);
+  });
+
+  it('addedTagProblems_RejectsAddingAnArchivedTag', () => {
+    expect(addedTagProblems([], ['old'], saveTags)).toEqual(['tag Old is archived']);
+  });
+
+  it('addedTagProblems_RejectsAddingATagNotInTheSave', () => {
+    expect(addedTagProblems([], ['nope'], saveTags)).toEqual(['tag nope is not in this save']);
   });
 
   it('editProblems_RequiresGroupAndItsFlagTogether', () => {

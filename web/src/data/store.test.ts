@@ -181,17 +181,42 @@ describe('store', () => {
 
   it('editPlayer_KeepsEveryChange_WhenMadeQuickly', async () => {
     const save = await createSave('A');
+    const a = await createTag(save.id, { name: 'A', isDefault: false, isArchived: false, order: 0 });
+    const b = await createTag(save.id, { name: 'B', isDefault: false, isArchived: false, order: 1 });
     await writePlayer(save.id, testPlayer('1'));
     const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
     await store.start();
 
     // Each change is worked out from the player the earlier ones left.
     await Promise.all([
-      store.editPlayer('1', (p) => setTag(p, 'a', true)),
-      store.editPlayer('1', (p) => setTag(p, 'b', true)),
+      store.editPlayer('1', (p) => setTag(p, a.id, true)),
+      store.editPlayer('1', (p) => setTag(p, b.id, true)),
     ]);
-    expect(store.getState().players?.get('1')?.tagIds).toEqual(['a', 'b']);
-    expect((await loadPlayers(save.id))[0]?.tagIds).toEqual(['a', 'b']);
+    expect(store.getState().players?.get('1')?.tagIds).toEqual([a.id, b.id]);
+    expect((await loadPlayers(save.id))[0]?.tagIds).toEqual([a.id, b.id]);
+  });
+
+  it('editPlayer_RefusesToAddAnArchivedOrUnknownTag', async () => {
+    const save = await createSave('A');
+    const old = await createTag(save.id, { name: 'Old', isDefault: false, isArchived: true, order: 0 });
+    await writePlayer(save.id, testPlayer('1'));
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+
+    await expect(store.editPlayer('1', (p) => setTag(p, old.id, true))).rejects.toThrow('tag Old is archived');
+    await expect(store.editPlayer('1', (p) => setTag(p, 'nope', true))).rejects.toThrow('tag nope is not in this save');
+    expect((await loadPlayers(save.id))[0]?.tagIds).toEqual([]);
+  });
+
+  it('editPlayer_RemovesAnArchivedTag', async () => {
+    const save = await createSave('A');
+    const old = await createTag(save.id, { name: 'Old', isDefault: false, isArchived: true, order: 0 });
+    await writePlayer(save.id, testPlayer('1', { tagIds: [old.id] }));
+    const store = createAppStore(memoryStorage({ [CURRENT_SAVE_KEY]: save.id }));
+    await store.start();
+
+    await store.editPlayer('1', (p) => setTag(p, old.id, false));
+    expect((await loadPlayers(save.id))[0]?.tagIds).toEqual([]);
   });
 
   it('editPlayer_RejectsAndKeepsThePlayer_WhenEditInvalid', async () => {

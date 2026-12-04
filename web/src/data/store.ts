@@ -12,7 +12,7 @@ import {
 import * as boards from './boards';
 import type { ImportPlan } from './importPlan';
 import { saveImport } from './imports';
-import type { PlayerEdit } from './playerEdits';
+import { addedTagProblems, type PlayerEdit } from './playerEdits';
 import { deletePlayer, loadPlayers, updatePlayer, writePlayer } from './players';
 import { readablePreferred, resetToBaseline } from './roleConfig';
 import { InvalidStoredRolesError, loadRoles, loadStoredRolesUnchecked, saveRoles } from './roles';
@@ -410,6 +410,11 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
     editPlayer(uniqueId, change) {
       return changePlayer(uniqueId, async (saveId, player) => {
         const edit = change(player);
+        if (edit.tagIds !== undefined) {
+          if (state.tags === null) throw new Error(`Player ${uniqueId} was not changed: the tags have not loaded yet.`);
+          const problems = addedTagProblems(player.tagIds, edit.tagIds, state.tags);
+          if (problems.length > 0) throw new Error(`Player ${uniqueId} was not changed: ${problems.join('; ')}.`);
+        }
         const stored = await updatePlayer(saveId, uniqueId, edit);
         if (leavesBoards(edit.status)) await dropCards(saveId, uniqueId);
         return stored;

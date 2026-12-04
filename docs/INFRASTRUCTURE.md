@@ -146,6 +146,10 @@ Whether these four roles are enough is proven by the first deploy.
   acting as a deploy-only service account. There are no service-account keys. deploy.yml runs
   when a CI run for a push to main passes, and deploys the commit CI tested. The roles and setup
   commands are under Resources and Deploy identity setup above.
+- Smoke test (added 2026-12-04): after each deploy a second job in deploy.yml, with no Google credential, runs
+  `scripts/smoke.mjs` against fmassman.web.app (GET only): app routes, a missing asset, the root
+  headers, and refusal of anonymous Firestore reads. A failure marks the Deploy run failed; it
+  does not roll anything back.
 - Dependency updates: Dependabot, monthly, for npm (root and web) and GitHub Actions. Minor and
   patch updates are grouped into one PR per ecosystem; major versions wait for the yearly upgrade
   session. CI gates every update.

@@ -25,6 +25,8 @@ jobs:
     # Only a CI run that passed for a push to main, never one for a pull request.
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
+    outputs:
+      index_sha256: ${{ steps.fingerprint.outputs.index_sha256 }}
     steps:
       # The commit CI tested, not whatever main points at by now.
       - uses: actions/checkout@v4
@@ -45,6 +47,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Lets the smoke job tell this build from the one already being served.
+      - name: Fingerprint the built index.html
+        id: fingerprint
+        run: echo "index_sha256=$(sha256sum web/dist/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
       # Pinned to a commit, not a tag, because this step holds the Google credential. Dependabot
       # updates the hash.
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -54,3 +61,27 @@ jobs:
 
       - name: Deploy
         run: npx firebase deploy --only hosting,firestore:rules,firestore:indexes --project fmassman --non-interactive
+
+  # Checks what is now being served: GET requests only. A separate job, so it never holds the
+  # Google credential. A failure marks the run failed; it does not roll the deploy back.
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # No install: the script uses only Node.
+      - name: Smoke test
+        env:
+          INDEX_SHA256: ${{ needs.deploy.outputs.index_sha256 }}
+        run: node scripts/smoke.mjs https://fmassman.web.app --index-sha256 "$INDEX_SHA256"

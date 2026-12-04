@@ -24,10 +24,11 @@ Built so far for FM27 (cutover step 5, PR #83, step 6, and step 7 PRs A to K):
   no drag or pan-zoom library: `src/pages/boards` holds the board maths (snap, zoom, Fit, box
   selection) and the card views as plain functions, and the canvas handles pointer events itself.
 - `firestore.rules` and `tests/rules/`: owner-only access, tested in the Firestore emulator.
-- `firebase.json`, `.firebaserc`, `scripts/`: Firebase config and the emulator and JDK scripts.
+- `firebase.json`, `.firebaserc`, `scripts/`: Firebase config, the emulator and JDK scripts and
+  the post-deploy smoke test (tested in `tests/scripts/`).
 - `.github/workflows/ci.yml` and `.github/dependabot.yml`: CI and dependency updates.
 - `.github/workflows/deploy.yml`: deploys Hosting and the Firestore rules and indexes after CI
-  passes on main.
+  passes on main, then smoke-tests production.
 
 ## 1. System Overview
 

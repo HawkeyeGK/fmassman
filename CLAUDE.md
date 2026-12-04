@@ -23,6 +23,8 @@ only the .NET code: dotnet build fmassman.sln and dotnet test fmassman.Tests/fma
 Hosting is Firebase Hosting. Nothing deploys from main until cutover step 6 in
 docs/FM27-DESIGN.md; from then on a merge or push to main deploys to production. There is no
 staging site and there are no PR previews: I am the only user. Test in the emulators.
+Sessions start and stop the emulators and the dev server themselves (the local-check skill);
+I don't need to start them.
 
 ## Cloud move (Azure to GCP)
 The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
@@ -51,32 +53,45 @@ The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
 - When troubleshooting a failure, read 'Reading the logs' in docs/INFRASTRUCTURE.md first.
 
 ## Git
-- Code changes go on a branch with a pull request to main. Merge only when I say so, using
-  gh pr merge --squash --delete-branch, and ask before running it. Before asking to merge,
-  run gh pr checks and tell me the result, and tell me what to check in the emulators. If any
-  check failed, or I haven't said the emulator check is done, don't merge. Never push code to
-  main.
+- Code changes go on a branch with a pull request. The PR targets main, or `release/<name>` when
+  the work is part of a bundle agreed before building (the plan-delivery skill). Never push code
+  to main.
 - Changes that only add or edit documents may be committed straight to main. Ask before pushing.
-- Don't commit until I say the change is what I want, or I ask for a checkpoint.
-  Group related changes into one commit unless I say otherwise.
-- Reference the issue in the commit message when one exists (Closes #N or Refs #N).
-- Stage files by name. Do not use git add . or git add -A.
-- Before opening a PR or pushing:
-  1. Build and test. No new failures beyond the failures already tracked in open issues.
+- When a build is done, report and wait. I choose how it finishes, and you follow the finish skill:
+  - **auto**: run the checks, then commit, push, open the PR and merge it if everything passes.
+  - **review**: run the checks, open the PR, leave the app running locally and wait for me.
+  - **hold**: run the checks, report, and wait for my instructions.
+  My choice of mode is my approval to commit, push and open the PR, and in auto mode to merge.
+  Without a mode, don't commit until I say the change is what I want or ask for a checkpoint.
+- Even in auto mode, stop and ask me (hold) when a change touches firestore.rules, firebase.json
+  or the workflows, changes the data model or a stored document's shape, edits
+  docs/BUSINESS-RULES.md, CLAUDE.md, the agents or the skills, leaves a review finding of medium
+  or above, or when any check fails or could not run.
+- Before opening a PR:
+  1. Build and test through the build-validator agent. No new failures beyond the failures
+     already tracked in open issues.
   2. Run the code-review agent. Also run security-data-review when the change touches
      sign-in, firestore.rules, live-data writes, secrets or the CSV import. Fix critical and
      high findings. Stop after about three rounds and report what is unresolved in plain
      language.
-  3. Give me a summary: what changed, why, what could go wrong, what was tested.
-- Ask before git push and again before gh pr create.
-- After opening or updating a PR, wait for its checks to finish before reporting. "No checks
-  reported" means not started, not passed. Never ask to merge before every check has finished
-  and passed. The cutover step 2 PR is the exception: the repo has no workflow until step 5, so
-  confirm its checks list is empty instead, and stop if an Azure job appears.
-- After a PR is merged (I say so, or you merged it): verify the PR is MERGED and the local tip
-  matches its head (gh pr view <number> --json state,headRefOid); if either fails, stop and
-  tell me. Switch to main (if not already on it) and pull with --ff-only. Delete the local
-  branch only if it still exists. Show git status. Stage and commit nothing.
+  3. Run the local-check skill for any change to web/, firebase.json or firestore.rules.
+  4. Give me a summary: what changed, why, what could go wrong, what was tested.
+- Group related changes into one commit unless I say otherwise. Reference the issue in the commit
+  message when one exists (Closes #N or Refs #N). Stage files by name. Do not use git add . or
+  git add -A.
+- After opening or updating a PR, wait for its checks to finish before reporting or merging. "No
+  checks reported" means not started, not passed. Never merge with a check failed or unfinished.
+  Merge with gh pr merge --squash --delete-branch.
+- One delivery session at a time works in this checkout. A session may run subagents in parallel
+  inside its own work.
+- After a PR is merged into main (I say so, or you merged it):
+  1. Verify the PR is MERGED and the local tip matches its head (gh pr view <number> --json
+     state,headRefOid); if either fails, stop and tell me.
+  2. Switch to main (if not already on it) and pull with --ff-only. Delete the local branch only
+     if it still exists. Show git status. Stage and commit nothing.
+  3. Wait for the Deploy run of the merge commit to finish, then run the deployment-validator
+     agent and report its verdict and checklist. Do this every time, without being asked.
+
 
 ## Bugs
 - Write a failing test first.

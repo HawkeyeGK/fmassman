@@ -6,6 +6,7 @@ import { ImportPage } from './pages/import/ImportPage';
 import { MatrixPage } from './pages/matrix/MatrixPage';
 import { PairsPage } from './pages/pairs/PairsPage';
 import { Placeholder } from './pages/Placeholder';
+import { PlayerPage } from './pages/player/PlayerPage';
 import { RolesPage } from './pages/roles/RolesPage';
 import { RosterPage } from './pages/roster/RosterPage';
 import { SavesPage } from './pages/saves/SavesPage';
@@ -132,7 +133,7 @@ function Shell() {
           />
           <Route path="/player/:uniqueId" element={
               <NeedsSave>
-                <Placeholder title="Player Details" />
+                <PlayerPage />
               </NeedsSave>
             }
           />

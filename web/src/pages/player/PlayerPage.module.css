@@ -1,0 +1,193 @@
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.title h1 {
+  margin: 0;
+}
+
+.page h2 {
+  font-size: 1rem;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.page h3 {
+  font-size: 0.85rem;
+  margin: 0 0 0.35rem;
+  color: var(--accent);
+}
+
+/* The header card: profile, contract, ratings and best roles side by side. */
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2.5rem;
+  padding: 0 1rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+.card h2 {
+  margin-top: 0.75rem;
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
+.fields,
+.attrList {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.15rem 1rem;
+  margin: 0;
+}
+
+.fields dt,
+.attrList dt {
+  color: var(--muted);
+}
+
+.fields dd,
+.attrList dd {
+  margin: 0;
+}
+
+.attrList dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The attributes in the game's three columns. */
+.attrs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem;
+}
+
+/* Exact values in white, ranges in grey, unknowns as a muted dash (FM27-DESIGN section 7.1). */
+.exact {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.range {
+  color: #cbd5e1;
+}
+
+.unknown {
+  color: var(--muted);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A fixed slot after each number, so "±" never shifts the alignment. */
+.pm {
+  display: inline-block;
+  width: 2.2em;
+  padding-left: 0.2em;
+  text-align: left;
+  color: var(--muted);
+  font-size: 0.8em;
+}
+
+/* The best of all roles, shown when no preferred role applies (owner decision, 2026-12-03). */
+.fallback {
+  color: var(--muted);
+}
+
+/* Personality and playing-time tiers, as on the Roster. */
+.gold {
+  color: #facc15;
+  font-weight: 600;
+}
+
+.elite {
+  color: #34d399;
+}
+
+.strong {
+  color: #a7f3d0;
+}
+
+.warn {
+  color: #fb923c;
+}
+
+.expiring {
+  color: var(--warning);
+}
+
+.loan {
+  margin-left: 0.35rem;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-pill);
+  background: var(--warning);
+  color: #0f172a;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.gridHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.gridHead h2 {
+  margin: 0;
+}
+
+.phases {
+  display: flex;
+  gap: 0.35rem;
+}
+
+/* The heatmap: equal cells with no gaps or rounded corners (FM27-DESIGN section 7.1). */
+.grid {
+  border-collapse: collapse;
+}
+
+.grid th {
+  padding: 0 0.75rem 0 0;
+  color: var(--muted);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.grid td {
+  width: 9rem;
+  min-width: 9rem;
+  max-width: 9rem;
+  height: 3rem;
+  padding: 0.2rem 0.35rem;
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* A preferred role is outlined inside its cell, so the cells stay the same size. */
+.preferred {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.cellScore {
+  display: block;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cellName {
+  display: block;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

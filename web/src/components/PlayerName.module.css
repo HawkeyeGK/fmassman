@@ -10,7 +10,7 @@
   text-decoration: none;
 }
 
-.name:hover {
+a.name:hover {
   text-decoration: underline;
 }
 

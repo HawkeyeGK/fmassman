@@ -1,7 +1,8 @@
 # Business Rules
 
-The intended behavior of FMAssman. Where this document and the code disagree, this document is
-the intent and the code is the bug.
+The behavior of FMAssman that matters: what happens to data, how values are calculated, and what
+the owner can rely on. Where this document and the code disagree on these, the code is the bug.
+How pages look and are laid out is in docs/UI-DESIGN.md and can change when the owner agrees.
 
 Rules marked *(Owner decision)* are confirmed by the owner. Open questions are under Undecided at
 the end.
@@ -52,8 +53,7 @@ the end.
 - A player's name is stored as the export gives it. Where a page needs a first and last name,
   the first word is the first name and the rest is the last name, so "André-Franck Zambo
   Anguissa" is André-Franck and Zambo Anguissa. A one-word name such as "Alisson" is all last
-  name. *(Owner decision, 2026-12-02)* Lists sorted by name sort by last name, ignoring accents
-  and capitals, so "Ødegaard" sorts with the Os. *(Owner decision, 2026-12-03)*
+  name. *(Owner decision, 2026-12-02)*
 - The export has no in-game date. The owner enters it on import; the field starts blank and the
   import cannot be saved without it. *(Owner decision, 2026-11-29)* When the date is more than a
   year before or after the save's last import date, the import asks for confirmation first,
@@ -76,10 +76,9 @@ the end.
   replaces that date's attributes. *(Owner decision, 2026-11-29)*
 - An import dated before a player's stored in-game date adds that date's attributes to the
   player's history and adds the chosen tags, but keeps the player's newer profile, attributes and
-  status. The preview marks those players as Older. *(Owner decision, 2026-12-03)*
+  status. The preview shows which players this applies to. *(Owner decision, 2026-12-03)*
 - Every player has one status: Roster, Released, Scouted or Scouted Cuts. The four statuses are
-  the same in every save. Roster and Scouted are shown by default; Released and Scouted Cuts are
-  hidden unless the filter includes them. *(Owner decision, 2026-12-01)*
+  the same in every save. *(Owner decision, 2026-12-01)*
 - A squad export sets every player in it to Roster, whatever their status was, so a signed or
   returning player becomes Roster. A shortlist export sets new players and players in Released
   or Scouted Cuts to Scouted, and leaves Roster players as Roster, because the game keeps signed
@@ -109,9 +108,8 @@ The owner wants to try different approaches here before settling on one. *(Owner
   uses, with the score's own weights. Equivalently, it is the share of the score's possible swing
   (all attributes at the bottom of their ranges against all at the top) that is already pinned
   down. *(Owner decision, 2026-11-29)*
-- Pages show how far an uncertain score could swing rather than the percentage: "±" (half the
-  swing, whole number) after the score in tables, and the score range (for example `36–54`) in
-  heatmap cells. Colour and sorting use the calculated score. *(Owner decision, 2026-11-29)*
+- Pages show how uncertain a score is. Colour and sorting use the calculated score.
+  *(Owner decision, 2026-11-29)*
 
 ### Formulas
 
@@ -139,16 +137,12 @@ The owner wants to try different approaches here before settling on one. *(Owner
   against Goalkeeper roles. A player is a goalkeeper when the game's position list for them
   includes `GK`. *(Owner decision, 2026-11-29)*
 
-### Ranks and colours
+### Ranks and expiring contracts
 
 - Personality and playing time sort by the previous version's ranks, and unknown values sort
-  last. Personalities are coloured by tier: elite (Model Citizen to Professional), strong (Fairly
-  Professional, Spirited, Resilient), and a warning from Sporting down. Playing time is coloured
-  gold for Star Player, elite for Important Player and strong for Regular Starter, with a warning
-  for any loan. A player with no personality, as on every shortlist, is not coloured.
-  *(Owner decision, 2026-12-03: ported from the previous version)*
-- A contract ending within a year of the save's last import date, or already ended, is shown in
-  amber. *(Owner decision, 2026-12-03)*
+  last. *(Owner decision, 2026-12-03: ported from the previous version)*
+- A contract ending within a year of the save's last import date, or already ended, is pointed
+  out. *(Owner decision, 2026-12-03)*
 
 ## 4. Roles
 
@@ -160,19 +154,16 @@ The owner wants to try different approaches here before settling on one. *(Owner
   *(Owner decision, 2026-12-02)*
 - Reset replaces the stored roles with the baseline. *(Owner decision, 2026-11-29)*
 - Roles are shared by every save. *(Owner decision, 2026-11-29)*
-- The owner can mark roles as preferred. Role-fit pages can show only the preferred roles, and
-  this combines with the filter on players' position groups. Tactics from the previous version
-  are not carried over; preferred roles replace them. *(Owner decision, 2026-12-01)*
-- On the Roster, Best in and Best out show each player's best preferred role in that phase. When
-  no preferred role applies to the player in a phase, for example a goalkeeper when only outfield
-  roles are preferred, or when no role is preferred, the best of all roles is shown, marked as
-  not one of the preferred roles. *(Owner decision, 2026-12-03)*
-- On Role Pairs, Best fit for a position group picks the in-possession and out-of-possession pair
-  with the highest average score across the group's players that the status and tag filters
-  show. It runs again whenever the group, the filters or My roles change. With My roles on, it
-  tries each phase's preferred roles, or all of that phase's roles if none is preferred.
-  Goalkeepers are matched only with goalkeeper roles, and other players only with outfield roles;
-  a pair never mixes the two. *(Owner decision, 2026-12-03)*
+- The owner can mark roles as preferred. Tactics from the previous version are not carried over;
+  preferred roles replace them. *(Owner decision, 2026-12-01)*
+- A player's best role in each phase is the best preferred role. When no preferred role applies
+  to the player in a phase, for example a goalkeeper when only outfield roles are preferred, or
+  when no role is preferred, it is the best of all roles, and the app shows that it is not a
+  preferred one. *(Owner decision, 2026-12-03)*
+- Best fit for a position group picks the in-possession and out-of-possession pair with the
+  highest average score across the group's players being shown. Goalkeepers are matched only with
+  goalkeeper roles, and other players only with outfield roles; a pair never mixes the two.
+  *(Owner decision, 2026-12-03)*
 - Reset keeps which roles are preferred, for every role that is still in the baseline. A role new
   to the baseline starts as not preferred. *(Owner decision, 2026-12-01)*
 
@@ -184,19 +175,14 @@ The owner wants to try different approaches here before settling on one. *(Owner
   stays on its players but is no longer offered when tagging or filtering.
   *(Owner decision, 2026-12-01)*
 - Tag names are unique within a save, ignoring capitals and spaces. An archived tag cannot be a
-  default, so archiving a tag turns Default off. When a tag cannot be deleted because players
-  have it, the app offers to archive it instead. *(Owner decision, 2026-12-02)*
-- Pages filter by status and by tags. The status filter starts on Roster and Scouted. The tag
-  filter starts on the default tags, or on none if no tag is a default, and no tags selected
-  means any tag, so untagged players still show. *(Owner decision, 2026-12-01)* With tags
-  selected, a player shows when they have any of them. *(Owner decision, 2026-12-03: kept from
-  the previous version)* On Player Tags the tag filter starts on none, so every player shows while
-  tagging. *(Owner decision, 2026-12-03)*
+  default, so archiving a tag turns Default off. *(Owner decision, 2026-12-02)*
+- Players can be filtered by status and by tags. Default tags are the tag filter's starting
+  choice. No tags selected means any tag, so untagged players still show.
+  *(Owner decision, 2026-12-01)* With tags selected, a player shows when they have any of them.
+  *(Owner decision, 2026-12-03: kept from the previous version)*
 - An import can apply one or more of the save's tags to every player in it. This only adds tags;
   it never removes tags a player already has. Choosing no tags is allowed.
-  *(Owner decision, 2026-12-01)* No tag starts ticked. *(Owner decision, 2026-12-03)*
-- When shown, Released and Scouted Cuts players are in the danger colour and Scouted players in
-  the info colour. *(Owner decision, 2026-12-01)*
+  *(Owner decision, 2026-12-01)*
 - A tag cannot be deleted while any player has it. *(Owner decision, 2026-12-01)*
 
 ## 6. Positions
@@ -220,9 +206,9 @@ The owner wants to try different approaches here before settling on one. *(Owner
   - Attacking Midfield: AM (C)
   - Wing: AM (L), AM (R)
   - Striker: ST (C)
-- A `Best Pos` not in the list above still imports, with no position group. The import preview
-  lists it with a group choice. A group picked there is saved with the import as one the owner
-  set. *(Owner decision, 2026-12-02 and 2026-12-03)*
+- A `Best Pos` not in the list above still imports, with no position group. The owner can pick
+  one during the import, and it is saved as one the owner set.
+  *(Owner decision, 2026-12-02 and 2026-12-03)*
 
 ## 7. Squad boards
 
@@ -233,8 +219,6 @@ The owner wants to try different approaches here before settling on one. *(Owner
   that board only. *(Owner decision, 2026-11-30)*
 - Cards always show the player's latest data; nothing is copied or pushed. Each board chooses
   which fields its cards show. *(Owner decision, 2026-11-30)*
-- Cards use the same colours as other pages: the position group colour, and the status colours
-  from section 5. *(Owner decision, 2026-11-30)*
 - When a player's status becomes Released or Scouted Cuts, their card is removed from every
   board in the save. If they later return to Roster or Scouted, they go back to the side list
   and are not placed on any board automatically. *(Owner decision, 2026-12-01)*

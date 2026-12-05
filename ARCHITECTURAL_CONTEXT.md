@@ -1,7 +1,8 @@
 # Architectural Context - FMAssman
 
-How FMAssman is built. Intended behavior is in docs/BUSINESS-RULES.md; where it runs is in
-docs/INFRASTRUCTURE.md; rules for working in the repo are in CLAUDE.md. Written 2026-11-29 from
+How FMAssman is built. Intended behavior is in docs/BUSINESS-RULES.md; page design is in
+docs/UI-DESIGN.md; where it runs is in docs/INFRASTRUCTURE.md; rules for working in the repo are
+in CLAUDE.md. Written 2026-11-29 from
 the code on main (commit 988dc65). Replaces ARCHITECTURE.md and PROJECT_CONTEXT.md.
 
 This describes the FM26 .NET system on Azure, which stays in the repo, frozen, until cutover

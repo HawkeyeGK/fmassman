@@ -42,7 +42,7 @@ Do not ask. Read the latest merged PR (`gh pr list --state merged --limit 1`, th
 
 ## Manual checklist
 
-Signed-in behavior cannot be automated here, so write a checklist for the owner. Take the expected behavior from docs/BUSINESS-RULES.md and the change, and mark any item you could not confirm from them as a question. For each item give the URL, the expected result, and what a failure looks like. Always include:
+Signed-in behavior cannot be automated here, so write a checklist for the owner. Take the expected behavior from docs/BUSINESS-RULES.md, docs/UI-DESIGN.md and the change, and mark any item you could not confirm from them as a question. For each item give the URL, the expected result, and what a failure looks like. Always include:
 
 ```
 [ ] Signed out: open / - expect the sign-in screen, no data

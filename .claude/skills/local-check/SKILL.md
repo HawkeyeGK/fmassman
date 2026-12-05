@@ -40,8 +40,8 @@ the emulator data is saved into `emulator-data/`. Test freely.
 
 ## 3. Check the change
 
-Work out the checks from the PR's issue (its "How to check" or "Done when"), the diff, and
-docs/BUSINESS-RULES.md. Cover:
+Work out the checks from the PR's issue (its "How to check" or "Done when"), the diff,
+docs/BUSINESS-RULES.md and, for how pages look and behave, docs/UI-DESIGN.md. Cover:
 
 - each behavior the change adds or fixes;
 - the obvious neighbours it could break (the page around it, the other caller of a changed

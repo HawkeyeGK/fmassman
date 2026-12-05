@@ -3,8 +3,8 @@
 Working design for the FM27 version of FMAssman, and its architecture until cutover step 8. At
 step 8, with the .NET code removed, it is folded into ARCHITECTURAL_CONTEXT.md and this file is
 removed (owner decision, 2026-12-01). Intended behavior stays in
-docs/BUSINESS-RULES.md, and where things run stays in docs/INFRASTRUCTURE.md. This document only
-refers to them.
+docs/BUSINESS-RULES.md, page design is in docs/UI-DESIGN.md, and where things run stays in
+docs/INFRASTRUCTURE.md. This document only refers to them.
 
 **Status: reviewed, 2026-11-30; updated 2026-12-01.** Decisions D1 to D12 and the visual
 direction were made by the owner on 2026-11-29 and are marked where they apply. Everything else is
@@ -23,30 +23,7 @@ as a devDependency), no long-running branch, and the tag `fm26-final`.
 
 ## 1. Pages
 
-The step 1 inventory was agreed with the owner on 2026-11-29: every recommendation accepted.
-
-| Page | Route | From FM26 | Notes |
-|---|---|---|---|
-| Roster | `/` | Home | The current save's name in the header. Status filter (Roster, Released, Scouted, Scouted Cuts; starts on Roster and Scouted) plus tag filter. Columns: Name with a position group badge, Age, Personality, Playing time (with a Loan badge), Value (the range, one amount or Not for Sale, sorted by the top of the range), Salary per year, Expires, the seven derived attributes, TA, Best in and Best out (preferred roles; BUSINESS-RULES section 4). Sorted by last name; every player on one page; name search and a column chooser remembered in the browser. A score built on ranges or unknowns shows "±" (section 7.1). (Owner, 2026-12-03.) |
-| Role Matrix | `/matrix` | In Possession, Out Possession, Goalkeepers | One page with an In / Out / Goalkeepers switch. Filters: role category (columns), position group (players), status, tags, and a "My roles" toggle that shows only preferred roles. The toggle starts on when any role is preferred; with none preferred it is off and points to the Roles page. Goalkeepers mode shows goalkeepers × goalkeeper roles for both phases. The category filter ("Roles") picks the columns and the position group filter ("Players") picks the rows, independently; both start on All and are hidden in Goalkeepers mode. Name search and a pinned player column, no column chooser. Sorted by last name; any role column sorts high to low first. (Owner, 2026-12-03.) |
-| Role Pairs | `/role-pairs` | Role Pairs | "Best fit" picks a position group instead of a hand-set badge. Status and tag filters added. Goalkeepers are left out unless goalkeeper roles are picked. One row of controls: Best fit for (a position group), In possession and Out of possession role dropdowns grouped by category, Clear, and My roles (starts on when any role is preferred; preferred roles listed first). Picking a goalkeeper role limits the other dropdown to goalkeeper roles, and the reverse; picking a role by hand leaves Best fit. Table: Player, the in role, the out role and Average (the mean of the two), each with "±", sorted by Average high first; name search, no column chooser. (Owner, 2026-12-03.) |
-| Player Details | `/player/:uniqueId` | Player Details + Player Editor | A Settings panel under the header card: Status, Position group and Tags, each change saved at once, the controls greyed out while saving. Position group offers Automatic (from Best Pos), which clears the owner's override, then the ten groups; picking any group marks it as the owner's. Tags shows every unarchived tag, plus any archived tag the player still has, so it can be removed. Delete asks first, removes the player, their attribute history and their cards on boards in one batch, and returns to the Roster (owner, 2026-12-03). A change to Released or Scouted Cuts takes the player's cards off every board in the same batch (section 12). Header card: name with group badge in the status colour, the data's in-game date and source; Profile (age, born, height, positions, Best Pos, personality, playing time with Loan); Contract (expires, amber within a year; salary; value); Ratings (the seven derived attributes and TA); Best in and Best out by the Roster's rule. The attributes in the game's layout: Technical (set pieces included), Mental and Physical for outfield players; Goalkeeping (with First Touch and Passing), Mental and Physical for goalkeepers. Role grid: an In / Out of possession switch, one heatmap row per category, preferred roles outlined. A player not in the current save shows "not found in this save" and links to Saves. Attribute history (issue #44) as a later step. No screenshot refresh. |
-| Import | `/import` | Player Upload | CSV import (section 4). |
-| Saves | `/saves` | new | Create, rename and switch saves. Reached from the current save's name in the header, not the nav, because saves change rarely (owner, 2026-12-02). |
-| Tags | `/tags` | Tags | Tags of the current save. Default, Archived and order. An archived tag stays on its players but is not offered when tagging, filtering or importing. The Rostered switch is removed, because status replaces it (owner, 2026-12-01). One table with up/down order, the name, Default and Archived ticks, and Delete; every change saved at once. Archiving turns Default off. Delete asks first, and when players have the tag it says how many and offers Archive instead (owner, 2026-12-02). |
-| Player Tags | `/tag-assignments` | Player Tags | Players × tag checkboxes, plus the position group override. Columns: Name with the group badge, Position group (Automatic from Best Pos, then the ten groups, as on Player Details), then one tick column per tag in display order. An archived tag gets a column, marked (archived), only while some player has it, and its tick shows only on those players' rows, so it can be removed but not added. Status and tag filters, with the tag filter starting on none so every player shows while tagging; name search; sorted by last name; a tag column sorts ticked players first. No column chooser and no bulk action. Each change is saved at once, and only that player's row is greyed out while it saves; a failed save stays listed above the table until dismissed (owner, 2026-12-03). |
-| Roles | `/roles` | Roles | As today, plus a Preferred tick on each role (owner, 2026-12-01). An In / Out of possession / Goalkeepers switch, the role list (Preferred tick on each) beside a weights editor, and every change saved at once. Reset asks first, loads the baseline `roles.json` that ships with the app, and keeps the ticks of roles still in it. If the stored roles fail the check, the page offers Reset to repair them, keeping the ticks it can still read (owner, 2026-12-02). |
-| Boards | `/boards`, `/boards/:boardId` | Miro, Miro Callback | Replaced by Squad Boards built into the app (section 12). No Miro connection. The save's boards as pill tabs with + New board; Rename (inline), move left and right, and Delete (asks first, with the card and heading counts) act on the open board, beside the Cards show view and Snap to grid. `/boards` opens the first board. (Owner, 2026-12-04.) |
-
-Dropped: Positions (positions come from the export; groups are fixed in code), Tactics and
-Tactic Editor (preferred roles replace them; owner, 2026-12-01), the Error page
-(an error boundary replaces it), and the screenshot refresh and upload.
-
-The current save is kept in app state and remembered in the browser's local storage. Player
-links use the game's `Unique ID` within the current save. A bookmarked player that is not in
-the current save shows "not found in this save" and links to the Saves page. Putting the save in
-every route was the alternative; it makes URLs longer, and links across saves are not needed by
-a single user.
+Moved to docs/UI-DESIGN.md section 1.
 
 ## 2. Firestore data model
 
@@ -485,38 +462,9 @@ The filters above each table (save, status, tags, position group, role category,
 decide which rows reach the table. The sort rules for personality, playing time, contract dates
 and money ranges are ours too, passed to TanStack Table as compare functions.
 
-### 7.1 Visual direction (decided by the owner 2026-11-29)
+### 7.1 Visual direction
 
-Chosen from three rounds of mockups ("Pitchside", version 3, with the changes below).
-
-- **Palette and feel.** Cool dark slate background, teal accent, compact rows. Scouted player
-  names in light blue (the info colour); Released and Scouted Cuts names, when shown, in the
-  danger colour. Contract expiring within a year in amber.
-- **Controls.** Rounded pill buttons, filter chips and position-group badges. The
-  current nav item and active filters are highlighted with a teal pill.
-- **Number columns.** Right-aligned with tabular figures, so decimals line up. Each number column
-  keeps a fixed slot to the right for "±". It is empty for exact values, so uncertainty never
-  shifts the alignment. A best role's score has its own column for the same reason.
-- **Uncertainty, roster and other tables.** A muted "±n" after the value. n is half the score's
-  possible swing (section 5, D4), rounded to a whole number.
-- **Uncertainty, heatmaps.** A cell built on ranges or unknowns shows the score range (for
-  example `36–54`) instead of a single score. Colour and sorting use the calculated score. The
-  range itself marks the cell, so there is no extra border or fading. A range whose ends round to
-  the same whole number shows the score instead.
-- **Heatmap.** Red (weak) to green (strong), scaled to the players shown, as in FM26 (including
-  its minimum spread of 15 points), with colours softened for the dark background. The heatmap
-  is one solid block: every cell the same width and height, no gaps and no rounded corners, so
-  no outlier is missed because its cell is smaller. Considered and not chosen: a one-colour teal
-  scale. The scale keeps FM26's cubic curve, so only the best scores turn green, at 60%
-  saturation and 35% lightness instead of FM26's 70% and 35% (`web/src/calc/heatmap.ts`). "The
-  players shown" means after the status, tag and group filters, not the name search, so colours
-  do not shift while typing (owner, 2026-12-03).
-- **Player Details attributes.** Exact values in white, ranges as the range only in grey (for
-  example `13–18`), unknowns as a muted dash. The derived value used in calculations is never
-  shown.
-- **Tables** have name search and a column chooser above them.
-- The confidence percentage itself is not shown. It is still computed for the "±" and the score
-  range, and may appear on hover.
+Moved to docs/UI-DESIGN.md section 2.
 
 Dev dependencies: `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`,
 `@firebase/rules-unit-testing`, `firebase-tools`. ESLint is left out at first: `tsc --noEmit` in

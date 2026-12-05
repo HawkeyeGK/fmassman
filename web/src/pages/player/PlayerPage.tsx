@@ -14,6 +14,7 @@ import { rosterRow, usDate, type BestRole } from '../roster/rosterRows';
 import { attrDisplay, attrSections, colourScale, gridRows, heightText } from './playerModel';
 import styles from './PlayerPage.module.css';
 import { PlayerSettings } from './PlayerSettings';
+import { PlayerStepper } from './PlayerStepper';
 
 // Player Details (docs/FM27-DESIGN.md section 1; owner decisions, 2026-12-03): the profile, the
 // settings panel (status, position group, tags, Delete), the attributes in the game's layout, and
@@ -114,6 +115,7 @@ function PlayerDetails({ player, players }: { player: Player; players: ReadonlyM
         <span className="muted">
           Data from {usDate(player.gameDate)} ({player.source} export)
         </span>
+        {tags && currentSaveId && <PlayerStepper uniqueId={player.uniqueId} saveId={currentSaveId} tags={tags} />}
       </div>
 
       <div className={styles.card}>
@@ -170,7 +172,8 @@ function PlayerDetails({ player, players }: { player: Player; players: ReadonlyM
         </div>
       </div>
 
-      {tags && <PlayerSettings player={player} tags={tags} />}
+      {/* Keyed by player, so Previous and Next never carry a message or dialog across. */}
+      {tags && <PlayerSettings key={player.uniqueId} player={player} tags={tags} />}
 
       <h2>Attributes</h2>
       <div className={styles.attrs}>

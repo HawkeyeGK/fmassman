@@ -1,8 +1,6 @@
 import {
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getSortedRowModel,
+  functionalUpdate,
   useReactTable,
   type ColumnDef,
   type SortingState,
@@ -11,7 +9,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { readHiddenColumns, writeHiddenColumns } from './columnPrefs';
 import { headerClasses } from './headerClasses';
-import { matchesSearch } from './search';
+import { rowOptions } from './tableModel';
 import styles from './DataTable.module.css';
 
 // A sortable table with name search and an optional column chooser (docs/FM27-DESIGN.md sections
@@ -36,9 +34,10 @@ export function DataTable<T>({
   columns,
   rowKey,
   searchOf,
-  initialSorting,
+  initialSorting = [],
   emptyText,
   columnChooser = true,
+  controlled,
 }: {
   /** Names the table; the column chooser remembers its hidden columns under it. */
   tableId: string;
@@ -48,31 +47,37 @@ export function DataTable<T>({
   rowKey: (row: T) => string;
   /** The text name search matches, ignoring accents and capitals. */
   searchOf: (row: T) => string;
-  initialSorting: SortingState;
+  /** The sort a table starts with when it keeps its own sort and search. */
+  initialSorting?: SortingState;
   emptyText: string;
   /** Offer the column chooser; without it every column shows. */
   columnChooser?: boolean;
+  /** Given by a page that keeps the sort and search itself, to remember them; without it the table does. */
+  controlled?: {
+    sorting: SortingState;
+    onSortingChange: (sorting: SortingState) => void;
+    search: string;
+    onSearchChange: (search: string) => void;
+  };
 }) {
   const columnIds = useMemo(() => columns.map((c) => c.id!), [columns]);
-  const [sorting, setSorting] = useState<SortingState>(initialSorting);
-  const [search, setSearch] = useState('');
+  const [ownSorting, setOwnSorting] = useState<SortingState>(initialSorting);
+  const [ownSearch, setOwnSearch] = useState('');
+  const sorting = controlled?.sorting ?? ownSorting;
+  const search = controlled?.search ?? ownSearch;
+  const setSearch = controlled?.onSearchChange ?? setOwnSearch;
   const [visibility, setVisibility] = useState<VisibilityState>(() =>
     columnChooser ? Object.fromEntries(readHiddenColumns(localStorage, tableId, columnIds).map((id) => [id, false])) : {},
   );
 
   const table = useReactTable({
-    data: rows as T[],
-    columns,
+    ...rowOptions({ rows, columns, rowKey, searchOf }),
     state: { sorting, globalFilter: search, columnVisibility: visibility },
-    onSortingChange: setSorting,
-    onGlobalFilterChange: setSearch,
+    onSortingChange: (updater) => {
+      if (controlled) controlled.onSortingChange(functionalUpdate(updater, controlled.sorting));
+      else setOwnSorting(updater);
+    },
     onColumnVisibilityChange: setVisibility,
-    globalFilterFn: (row, _columnId, value: string) => matchesSearch(searchOf(row.original), value),
-    getRowId: rowKey,
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    enableSortingRemoval: false,
   });
 
   // The choice is remembered after it is shown, so a storage failure never breaks the page.

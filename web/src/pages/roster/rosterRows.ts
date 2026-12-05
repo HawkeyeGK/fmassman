@@ -2,7 +2,8 @@ import { derived, totalAttributes, type Derived, type Total } from '../../calc/d
 import { roleFits, type Role } from '../../calc/roleFit';
 import type { Score } from '../../calc/score';
 import { sortName } from '../../components/playerNames';
-import type { Money, Player } from '../../data/types';
+import { toCalcRoles } from '../../data/roleConfig';
+import type { Money, Player, StoredRole } from '../../data/types';
 
 // One Roster row per player: what the table shows and sorts by (docs/FM27-DESIGN.md section 1;
 // owner decisions, 2026-12-03). Scores are worked out here from the attributes and roles, never
@@ -110,4 +111,15 @@ export function rosterRow(
     bestIn: roles ? best(player, roles, preferredIds, 'InPossession') : null,
     bestOut: roles ? best(player, roles, preferredIds, 'OutPossession') : null,
   };
+}
+
+/** A row for each player, with the stored roles; without roles the best-role columns are empty. */
+export function rosterRows(
+  players: Iterable<Player>,
+  storedRoles: readonly StoredRole[] | null,
+  lastGameDate: string | undefined,
+): RosterRow[] {
+  const roles = storedRoles ? toCalcRoles(storedRoles) : null;
+  const preferredIds = new Set((storedRoles ?? []).filter((r) => r.preferred).map((r) => r.id));
+  return [...players].map((p) => rosterRow(p, roles, preferredIds, lastGameDate));
 }

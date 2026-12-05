@@ -10,6 +10,16 @@
   margin: 0;
 }
 
+/* Previous and Next, at the right end of the title row. */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .page h2 {
   font-size: 1rem;
   margin: 1.25rem 0 0.5rem;

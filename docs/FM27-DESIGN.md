@@ -489,7 +489,10 @@ components/                DataTable (with heatmap columns), PlayerFilters (stat
 ```
 
 The column chooser remembers hidden columns per table in the browser's local storage, under
-`fmassman.hiddenColumns.<table>`.
+`fmassman.hiddenColumns.<table>`. The Roster remembers its filters and sort per save there too,
+under `fmassman.rosterView.<saveId>`; its name search is kept in memory only. Player Details
+works out the Roster's order for Previous and Next from the same columns and table rules
+(`components/tableModel.ts`).
 
 `calc/` and `import/` stay free of Firebase and React so they can be tested as plain functions,
 the role `fmassman.Shared` plays today. Pages never call Firestore directly. They go through

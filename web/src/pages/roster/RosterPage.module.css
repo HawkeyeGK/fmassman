@@ -31,6 +31,21 @@
   font-weight: 700;
 }
 
+/* A player's tags, as small pills filled with each tag's colour (components/tagColor.ts). */
+.tags {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.tag {
+  padding: 0 0.45rem;
+  border-radius: var(--radius-pill);
+  background: var(--tag-color);
+  color: var(--tag-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
 .best {
   display: inline-flex;
   gap: 0.5rem;

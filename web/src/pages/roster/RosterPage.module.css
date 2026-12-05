@@ -31,16 +31,6 @@
   font-weight: 700;
 }
 
-/* A fixed slot after each number, so "±" never shifts the alignment. */
-.pm {
-  display: inline-block;
-  width: 2.2em;
-  padding-left: 0.2em;
-  text-align: left;
-  color: var(--muted);
-  font-size: 0.8em;
-}
-
 .best {
   display: inline-flex;
   gap: 0.5rem;

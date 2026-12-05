@@ -49,7 +49,6 @@ export function PlayerFilters({
               {t.name}
             </button>
           ))}
-          {filter.tagIds.size === 0 && <span className="muted">Any tag</span>}
         </div>
       )}
     </div>

@@ -3,12 +3,13 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CATEGORY_ORDER, categoryRank } from '../../calc/categories';
 import { GOALKEEPER_CATEGORY } from '../../calc/roleFit';
-import { plusMinus, type Score } from '../../calc/score';
+import type { Score } from '../../calc/score';
 import { DataTable } from '../../components/DataTable';
 import { initialFilter, matchesFilter, type PlayerFilter } from '../../components/playerFilter';
 import { PlayerFilters } from '../../components/PlayerFilters';
 import { PlayerName } from '../../components/PlayerName';
 import { compareNames } from '../../components/playerNames';
+import { ScoreCell } from '../../components/ScoreCell';
 import { useAppState } from '../../data/StoreProvider';
 import type { StoredRole } from '../../data/types';
 import { bestPair, pairRows, roleOptions, type PairRow } from './pairsModel';
@@ -16,17 +17,6 @@ import styles from './PairsPage.module.css';
 
 // Role Pairs: players scored against one in-possession and one out-of-possession role, with Best
 // fit for a position group (docs/FM27-DESIGN.md section 1; owner decisions, 2026-12-03).
-
-/** A score with a fixed slot for "±n", empty when the score is exact (FM27-DESIGN section 7.1). */
-function ScoreCell({ score }: { score: Score }) {
-  const pm = plusMinus(score);
-  return (
-    <>
-      {score.value.toFixed(1)}
-      <span className={styles.pm}>{pm > 0 ? `±${pm}` : ''}</span>
-    </>
-  );
-}
 
 const col = createColumnHelper<PairRow>();
 
@@ -36,7 +26,7 @@ function scoreColumn(id: string, header: string, pick: (r: PairRow) => Score) {
     header,
     cell: (c) => <ScoreCell score={pick(c.row.original)} />,
     sortDescFirst: true,
-    meta: { numeric: true },
+    meta: { numeric: true, plusMinus: true },
   });
 }
 

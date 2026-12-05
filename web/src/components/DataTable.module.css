@@ -84,13 +84,26 @@
   background: #172034;
 }
 
-.numeric {
+/* Named with .table and the element, so it beats the left alignment of every cell above. */
+.table th.numeric,
+.table td.numeric {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.table th.numeric {
-  text-align: right;
+/* A fixed slot after each score, so "±" never shifts the alignment. */
+.pm {
+  display: inline-block;
+  width: 2.2em;
+  padding-left: 0.2em;
+  text-align: left;
+  color: var(--muted);
+  font-size: 0.8em;
+}
+
+/* A score column's heading ends where the numbers do: the cell padding plus .pm's 2.2em at 0.8em. */
+.table th.scoreHead {
+  padding-right: calc(0.75rem + 2.2em * 0.8);
 }
 
 /* Heatmap cells: every cell the same size, no gaps or rounded corners, white text on the colour. */
@@ -136,4 +149,16 @@
   display: inline-block;
   width: 0.9em;
   font-size: 0.7em;
+}
+
+/* The arrow hangs in the padding after the heading, so it never shifts the heading. A heatmap
+   heading is centred with its arrow on a line of its own, under the second line. */
+.table th:not(.heatHead) .sort {
+  position: relative;
+}
+
+.table th:not(.heatHead) .arrow {
+  position: absolute;
+  bottom: 0;
+  left: 100%;
 }

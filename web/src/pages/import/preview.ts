@@ -1,7 +1,8 @@
 import type { Change, ImportCounts, ImportPlan, PlannedRow } from '../../data/importPlan';
 import type { PlayerStatus } from '../../data/types';
 
-// The rows of the import preview table and its counts line (owner decision, 2026-12-03).
+// The import page's buttons, the rows of its preview table and its counts line (owner
+// decisions, 2026-12-03 and 2026-12-05).
 
 export type PreviewFilter = 'all' | Change | 'skipped';
 
@@ -36,6 +37,24 @@ function details(row: PlannedRow): string {
   if (row.change !== 'older') return row.changed.join(', ');
   // An older row changes nothing but tags, so the text already says whether tags were added.
   return row.changed.length === 0 ? 'Older than the stored data: history only.' : 'Older than the stored data: history and tags only.';
+}
+
+/**
+ * A file is only read when Preview is pressed, which needs the file and the in-game date. Once
+ * previewed it is not read again, so group choices can't be lost to a second press (owner
+ * decision, 2026-12-05). A failed read leaves Preview enabled.
+ */
+export function canPreview(hasFile: boolean, gameDate: string, previewed: boolean, saving: boolean): boolean {
+  return hasFile && gameDate !== '' && !previewed && !saving;
+}
+
+export function canImport(plan: ImportPlan | null, saving: boolean): boolean {
+  return plan !== null && plan.rows.length > 0 && !saving;
+}
+
+export function importLabel(plan: ImportPlan | null): string {
+  if (plan === null) return 'Import players';
+  return `Import ${plan.rows.length} ${plan.rows.length === 1 ? 'player' : 'players'}`;
 }
 
 /** The table's rows for a filter: players in file order, then skipped rows. */

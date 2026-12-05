@@ -6,12 +6,23 @@ import { newImportId } from '../../data/imports';
 import { useAppState, useAppStore } from '../../data/StoreProvider';
 import { MAX_FILE_CHARS, parseExport } from '../../import/parseExport';
 import type { ParseResult } from '../../import/types';
-import { countsLine, dateLooksWrong, FILTERS, previewRows, showDate, statusText, type PreviewFilter } from './preview';
+import {
+  canImport,
+  canPreview,
+  countsLine,
+  dateLooksWrong,
+  FILTERS,
+  importLabel,
+  previewRows,
+  showDate,
+  statusText,
+  type PreviewFilter,
+} from './preview';
 import styles from './ImportPage.module.css';
 
 // Import a squad or shortlist export into the current save (docs/FM27-DESIGN.md section 4). The
-// file is read in the browser and never uploaded. Nothing is written until the owner saves the
-// preview (owner decisions, 2026-12-01 to 2026-12-03).
+// file is read in the browser, when the owner presses Preview, and never uploaded. Nothing is
+// written until the owner imports the preview (owner decisions, 2026-12-01 to 2026-12-05).
 
 function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -35,6 +46,7 @@ export function ImportPage() {
   const store = useAppStore();
   const { saves, currentSaveId, players, tags } = useAppState();
   const [gameDate, setGameDate] = useState('');
+  const [chosen, setChosen] = useState<File | null>(null);
   const [file, setFile] = useState<LoadedFile | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [tagIds, setTagIds] = useState<readonly string[]>([]);
@@ -46,6 +58,8 @@ export function ImportPage() {
   const [done, setDone] = useState<Done | null>(null);
 
   const confirmDialog = useRef<HTMLDialogElement>(null);
+  // Counts the files chosen, so a read that finishes after another file was chosen is dropped.
+  const choice = useRef(0);
   const currentSave = saves?.find((s) => s.id === currentSaveId);
   const saveName = currentSave?.name;
   const lastGameDate = currentSave?.lastGameDate;
@@ -64,7 +78,24 @@ export function ImportPage() {
     }
   }, [file, players, gameDate, tagIds, groupChoices]);
 
+  function clearPreview() {
+    setFile(null);
+    setFileError(null);
+    setDone(null);
+    setSaveError(null);
+    setFilter('all');
+    setGroupChoices(new Map());
+  }
+
+  function chooseFile(picked: File) {
+    choice.current += 1;
+    setChosen(picked);
+    clearPreview();
+  }
+
   async function readFile(picked: File) {
+    const readFor = choice.current;
+    setFile(null); // so an earlier preview can't be imported while the file is read again
     setDone(null);
     setSaveError(null);
     setFilter('all');
@@ -82,9 +113,11 @@ export function ImportPage() {
     }
     try {
       const text = await picked.text();
+      if (readFor !== choice.current) return;
       setFileError(null);
       setFile({ name: picked.name, parsed: parseExport(text), importId: newImportId(currentSaveId!) });
     } catch (e) {
+      if (readFor !== choice.current) return;
       setFile(null);
       setFileError(`The file could not be read: ${messageOf(e)}`);
     }
@@ -92,15 +125,15 @@ export function ImportPage() {
 
   function onPick(e: ChangeEvent<HTMLInputElement>) {
     const picked = e.target.files?.[0];
-    e.target.value = ''; // so picking the same file again still loads it
-    if (picked) void readFile(picked);
+    e.target.value = ''; // so picking the same file again still counts as choosing it
+    if (picked) chooseFile(picked);
   }
 
   function onDrop(e: DragEvent<HTMLElement>) {
     e.preventDefault();
     setDragging(false);
     const picked = e.dataTransfer.files[0];
-    if (picked) void readFile(picked);
+    if (picked) chooseFile(picked);
   }
 
   function toggleTag(id: string, on: boolean) {
@@ -131,6 +164,7 @@ export function ImportPage() {
       .then(
         () => {
           setDone({ fileName: file.name, plan });
+          setChosen(null);
           setFile(null);
           setTagIds([]);
           setGroupChoices(new Map());
@@ -177,7 +211,7 @@ export function ImportPage() {
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
         >
-          <span>{file ? file.name : 'Choose a .csv export, or drop it here'}</span>
+          <span>{chosen ? chosen.name : 'Choose a .csv export, or drop it here'}</span>
           <input type="file" accept=".csv" className={styles.fileInput} disabled={saving} onChange={onPick} />
         </label>
         {file?.parsed.ok && <span className="muted">{KIND_LABELS[file.parsed.kind]}</span>}
@@ -195,6 +229,24 @@ export function ImportPage() {
         </fieldset>
       )}
 
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className="pill active"
+          disabled={!canPreview(chosen !== null, gameDate, file?.parsed.ok === true, saving)}
+          onClick={() => void readFile(chosen!)}
+        >
+          Preview
+        </button>
+        <button type="button" className="pill active" disabled={!canImport(planned.plan, saving)} onClick={onImportClick}>
+          {importLabel(planned.plan)}
+        </button>
+        {planned.plan && <span>{countsLine(planned.plan.counts)}</span>}
+        <span className="muted" aria-live="polite">
+          {saving ? 'Saving…' : ''}
+        </span>
+      </div>
+
       {(fileError ?? parseError ?? planned.error ?? saveError) && (
         <p role="alert" className={styles.error}>
           {fileError ?? parseError ?? planned.error ?? saveError}
@@ -211,7 +263,6 @@ export function ImportPage() {
 
       {shown && (
         <>
-          {!done && <p className={styles.counts}>{countsLine(shown.counts)}</p>}
           <div className={styles.pills} role="group" aria-label="Show">
             {FILTERS.map((f) => (
               <button
@@ -269,17 +320,6 @@ export function ImportPage() {
               ))}
             </tbody>
           </table>
-
-          {!done && (
-            <div className={styles.actions}>
-              <span className="muted" aria-live="polite">
-                {saving ? 'Saving…' : ''}
-              </span>
-              <button type="button" className="pill active" disabled={saving || shown.rows.length === 0} onClick={onImportClick}>
-                Import {shown.rows.length} {shown.rows.length === 1 ? 'player' : 'players'}
-              </button>
-            </div>
-          )}
         </>
       )}
 

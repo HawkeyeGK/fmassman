@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_SORTING, withOfferedTags } from '../../components/filterMemory';
 import { memoryStorage } from '../../data/testing/emulator';
 import type { TagWithId } from '../../data/types';
 import {
-  DEFAULT_SORTING,
   readRosterSearch,
   readRosterSettings,
-  withOfferedTags,
   writeRosterFilter,
   writeRosterSearch,
   writeRosterSorting,

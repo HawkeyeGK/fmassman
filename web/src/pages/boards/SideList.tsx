@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
+import { offeredTagIds } from '../../components/filterMemory';
 import { offeredTags, STATUS_LABELS } from '../../components/playerFilter';
 import { groupCode } from '../../components/playerNames';
 import nameStyles from '../../components/PlayerName.module.css';
 import type { Player, PlayerStatus, TagWithId } from '../../data/types';
 import { PLAYER_DRAG_TYPE, SIDE_STATUSES, sidePlayers } from './sidePlayers';
+import { readSideTags, writeSideTags } from './sideTagMemory';
 import styles from './BoardsPage.module.css';
 
 // The Roster and Scouted players not on the open board, with status and tag filters and name
@@ -17,23 +19,31 @@ function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
 }
 
 export function SideList({
+  boardId,
   players,
   onBoard,
   tags,
 }: {
+  boardId: string;
   players: ReadonlyMap<string, Player>;
   onBoard: Readonly<Record<string, unknown>>;
   tags: readonly TagWithId[];
 }) {
   const [statuses, setStatuses] = useState<ReadonlySet<PlayerStatus>>(new Set(SIDE_STATUSES));
-  // Starts on the default tags, as the Roster's filter does.
-  const [tagIds, setTagIds] = useState<ReadonlySet<string> | null>(null);
+  // The tags are each board's own; the status and search carry over between boards, so the list is
+  // not remounted when the board changes.
+  const [choice, setChoice] = useState<{ boardId: string; tagIds: ReadonlySet<string> } | null>(null);
   const [search, setSearch] = useState('');
   const offered = offeredTags(tags);
   const chosenTags = useMemo(
-    () => tagIds ?? new Set(offeredTags(tags).filter((t) => t.isDefault).map((t) => t.id)),
-    [tagIds, tags],
+    () => (choice?.boardId === boardId ? offeredTagIds(choice.tagIds, tags) : readSideTags(localStorage, boardId, tags)),
+    [choice, boardId, tags],
   );
+
+  function chooseTags(tagIds: ReadonlySet<string>) {
+    setChoice({ boardId, tagIds });
+    writeSideTags(localStorage, boardId, tagIds);
+  }
 
   const list = useMemo(
     () => sidePlayers(players.values(), onBoard, { statuses, tagIds: chosenTags, search }),
@@ -64,7 +74,7 @@ export function SideList({
               type="button"
               className={`pill ${styles.small}${chosenTags.has(t.id) ? ' active' : ''}`}
               aria-pressed={chosenTags.has(t.id)}
-              onClick={() => setTagIds(toggled(chosenTags, t.id))}
+              onClick={() => chooseTags(toggled(chosenTags, t.id))}
             >
               {t.name}
             </button>

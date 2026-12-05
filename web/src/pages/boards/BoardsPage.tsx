@@ -7,6 +7,7 @@ import { CARD_VIEWS, type CardView } from '../../data/types';
 import { BoardCanvas } from './BoardCanvas';
 import { VIEW_LABELS } from './cardModel';
 import { SideList } from './SideList';
+import { forgetSideTags } from './sideTagMemory';
 import { forgetView } from './viewMemory';
 import styles from './BoardsPage.module.css';
 
@@ -259,7 +260,7 @@ export function BoardsPage() {
         </p>
       ) : (
         <div className={styles.main}>
-          <SideList players={players} onBoard={board.cards} tags={tags} />
+          <SideList boardId={board.id} players={players} onBoard={board.cards} tags={tags} />
           <BoardCanvas
             board={board}
             players={players}
@@ -283,6 +284,7 @@ export function BoardsPage() {
           void run(store.deleteBoard(target.id).then(() => true)).then((ok) => {
             if (!ok) return;
             forgetView(window.localStorage, target.id);
+            forgetSideTags(window.localStorage, target.id);
             navigate('/boards', { replace: true });
           });
         }}

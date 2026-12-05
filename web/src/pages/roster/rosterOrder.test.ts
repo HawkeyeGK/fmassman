@@ -5,7 +5,7 @@ import { baselineRoles } from '../../data/roleConfig';
 import { testPlayer } from '../../data/testing/fixtures';
 import { PLAYER_STATUSES, type Player, type PlayerInput, type TagWithId } from '../../data/types';
 import { rosterColumns } from './rosterColumns';
-import { DEFAULT_SORTING } from './rosterMemory';
+import { DEFAULT_SORTING } from '../../components/filterMemory';
 import { neighbours, rosterOrder } from './rosterOrder';
 import { rosterRows } from './rosterRows';
 

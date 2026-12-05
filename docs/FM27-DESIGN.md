@@ -244,10 +244,9 @@ Also:
    is required (BUSINESS-RULES section 2).
 2. The owner picks one `.csv` file, with the file dialog or by dragging it onto the page. The
    dialog offers only `.csv`, which hides the `.html` copy the exporter writes beside each
-   export. One file per import (owner, 2026-12-01). Choosing a file only selects it. With a
-   file chosen and the date entered, the owner presses Preview, and only then is the file read,
-   with the browser's File API. It is never uploaded anywhere (owner, 2026-12-05). Raw exports
-   are not kept (INFRASTRUCTURE, backups).
+   export. One file per import (owner, 2026-12-01). Choosing a file only selects it; it is read
+   with the browser's File API when the owner presses Preview, and never uploaded anywhere
+   (owner, 2026-12-05). Raw exports are not kept (INFRASTRUCTURE, backups).
 3. The file is parsed (D3). A UTF-8 BOM is removed. Rows are split respecting quotes, because
    `Position` (`"M (R), AM (RL), ST (C)"`), `Height` (`"5'10"""`) and Media Handling
    (`"Evasive, Unflappable"`) contain commas or quotes. Only a comma separates fields, and a
@@ -261,14 +260,11 @@ Also:
    other rows continue. A Unique ID on more than one row skips every row with it. Limits:
    5,000,000 characters, 10,000 rows, text cells up to 100 characters, and a Unique ID of 1 to
    20 digits.
-6. The rows are compared with the players already in the store. The Import button and a counts
-   line sit beside Preview, above filter pills (All, New, Updated, Unchanged, Older, Skipped)
-   and one table: Change, Player, Best Pos, Group, Status, Details. Updated rows list the
-   changed fields. Older rows are dated before the player's stored date (BUSINESS-RULES section
-   2). A player whose `Best Pos` has no group gets a group choice (owner, 2026-12-03). Changing
-   the date, tags or a group choice updates the preview at once; choosing another file clears it
-   until Preview is pressed. Import is enabled only while a preview is shown, and Preview is
-   disabled once the chosen file has been previewed (owner, 2026-12-05).
+6. The rows are compared with the players already in the store, and a preview shows a counts
+   line, filter pills (All, New, Updated, Unchanged, Older, Skipped) and one table: Change,
+   Player, Best Pos, Group, Status, Details. Updated rows list the changed fields. Older rows are
+   dated before the player's stored date (BUSINESS-RULES section 2). A player whose `Best Pos`
+   has no group gets a group choice (owner, 2026-12-03).
 7. The preview shows each player's status before and after the import (status rule below). The
    owner can pick any of the save's active tags to add to everyone in the file, or none; none
    starts ticked. On saving, a date more than a year from the save's `lastGameDate` asks for

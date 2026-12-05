@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { attrsOf } from '../../calc/testAttrs';
 import type { ImportPlan, PlannedRow } from '../../data/importPlan';
-import { countsLine, dateLooksWrong, previewRows, showDate, statusText } from './preview';
+import { canImport, canPreview, countsLine, dateLooksWrong, importLabel, previewRows, showDate, statusText } from './preview';
 
 function row(uniqueId: string, change: PlannedRow['change'], overrides: Partial<PlannedRow> = {}): PlannedRow {
   return {
@@ -47,6 +47,36 @@ describe('preview', () => {
   it('previewRows_ExplainsAnOlderRowWithNoChanges', () => {
     const older = { ...plan, rows: [row('4', 'older')] };
     expect(previewRows(older, 'older')[0]?.details).toBe('Older than the stored data: history only.');
+  });
+
+  it('canPreview_IsTrue_WhenAFileAndADateAreChosen', () => {
+    expect(canPreview(true, '2026-09-01', false, false)).toBe(true);
+  });
+
+  it('canPreview_IsFalse_WithoutAFileOrADateOrWhileSaving', () => {
+    expect(canPreview(false, '2026-09-01', false, false)).toBe(false);
+    expect(canPreview(true, '', false, false)).toBe(false);
+    expect(canPreview(true, '2026-09-01', false, true)).toBe(false);
+  });
+
+  it('canPreview_IsFalse_OnceTheChosenFileIsPreviewed', () => {
+    expect(canPreview(true, '2026-09-01', true, false)).toBe(false);
+  });
+
+  it('canImport_IsTrue_WhenAPreviewWithPlayersIsShown', () => {
+    expect(canImport(plan, false)).toBe(true);
+  });
+
+  it('canImport_IsFalse_WithoutAPreviewOrPlayersOrWhileSaving', () => {
+    expect(canImport(null, false)).toBe(false);
+    expect(canImport({ ...plan, rows: [] }, false)).toBe(false);
+    expect(canImport(plan, true)).toBe(false);
+  });
+
+  it('importLabel_CountsThePlayers_WhenAPreviewIsShown', () => {
+    expect(importLabel(plan)).toBe('Import 4 players');
+    expect(importLabel({ ...plan, rows: [row('1', 'new')] })).toBe('Import 1 player');
+    expect(importLabel(null)).toBe('Import players');
   });
 
   it('countsLine_ListsEveryCount', () => {

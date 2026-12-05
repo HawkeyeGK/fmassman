@@ -244,8 +244,9 @@ Also:
    is required (BUSINESS-RULES section 2).
 2. The owner picks one `.csv` file, with the file dialog or by dragging it onto the page. The
    dialog offers only `.csv`, which hides the `.html` copy the exporter writes beside each
-   export. One file per import (owner, 2026-12-01). The file is read with the browser's File
-   API and never uploaded anywhere. Raw exports are not kept (INFRASTRUCTURE, backups).
+   export. One file per import (owner, 2026-12-01). Choosing a file only selects it; it is read
+   with the browser's File API when the owner presses Preview, and never uploaded anywhere
+   (owner, 2026-12-05). Raw exports are not kept (INFRASTRUCTURE, backups).
 3. The file is parsed (D3). A UTF-8 BOM is removed. Rows are split respecting quotes, because
    `Position` (`"M (R), AM (RL), ST (C)"`), `Height` (`"5'10"""`) and Media Handling
    (`"Evasive, Unflappable"`) contain commas or quotes. Only a comma separates fields, and a

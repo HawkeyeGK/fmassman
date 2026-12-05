@@ -84,10 +84,6 @@
   color: var(--accent);
 }
 
-.counts {
-  margin: 0 0 0.5rem;
-}
-
 .pills {
   display: flex;
   flex-wrap: wrap;
@@ -139,8 +135,8 @@
 
 .actions {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-  margin-top: 1rem;
+  margin-bottom: 1rem;
 }

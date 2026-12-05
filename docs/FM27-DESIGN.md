@@ -97,7 +97,12 @@ interface AttributeHistory {      // saves/{saveId}/attributeHistory/{uniqueId}
   byDate: Record<string, Record<AttrKey, Attr>>;   // key: in-game date, ISO
 }
 
-interface Tag { name: string; isDefault: boolean; isArchived: boolean; order: number; }
+type TagColor = 'teal' | 'blue' | 'pink' | 'orange' | 'lime' | 'tan' | 'white' | 'slate';
+
+interface Tag {
+  name: string; isDefault: boolean; isArchived: boolean; order: number;
+  color?: TagColor;               // absent means teal, so tags stored without it need no data rewrite.
+}                                 // A name, not a hex value, so the palette can change (owner, 2026-12-05)
 
 interface RolesConfig {           // config/roles
   roles: { id: string; name: string; category: string; phase: 'InPossession' | 'OutPossession';
@@ -739,7 +744,8 @@ interface Board {                 // saves/{saveId}/boards/{boardId}
 - A card whose player is no longer in the save is not drawn.
 
 **Open (not blocking).**
-- Tag colours: not in the Tags page (owner, 2026-12-02); can be added later as a field on `Tag`.
+- Tag colours on board cards: not yet; cards show tags in grey. `Tag` now has a colour
+  (section 2; owner, 2026-12-05).
 - Derived tags needing fields not yet captured: EU citizen and homegrown (nationality and club
   history; BUSINESS-RULES, Undecided).
 - Undo, multi-board actions (copy a board), and grouping frames: later, as the feature grows.

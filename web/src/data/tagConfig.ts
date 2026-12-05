@@ -1,4 +1,4 @@
-import type { Tag, TagWithId } from './types';
+import { TAG_COLORS, type Tag, type TagWithId } from './types';
 
 // The tag rules that need no Firestore (docs/BUSINESS-RULES.md section 5). Names are unique in a
 // save, ignoring case and spaces, and an archived tag cannot be a default, because filters start
@@ -70,7 +70,7 @@ export function moveTag(tags: readonly TagWithId[], id: string, direction: 'up' 
 }
 
 /** What is wrong with a tag before it is written; empty when it is valid. */
-export function tagProblems(tag: Record<keyof Tag, unknown>): string[] {
+export function tagProblems(tag: Record<Exclude<keyof Tag, 'color'>, unknown> & { color?: unknown }): string[] {
   const problems: string[] = [];
   if (typeof tag.name !== 'string') problems.push('name must be text');
   else if (normalizeTagName(tag.name) === null) problems.push('name must not be blank');
@@ -80,5 +80,8 @@ export function tagProblems(tag: Record<keyof Tag, unknown>): string[] {
     problems.push('order must be a whole number from 0');
   }
   if (tag.isDefault === true && tag.isArchived === true) problems.push('an archived tag cannot be a default');
+  if (tag.color !== undefined && !(TAG_COLORS as readonly unknown[]).includes(tag.color)) {
+    problems.push('color must be one of the palette colours');
+  }
   return problems;
 }

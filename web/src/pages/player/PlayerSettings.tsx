@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { STATUS_LABELS } from '../../components/playerFilter';
 import { PositionGroupSelect } from '../../components/PositionGroupSelect';
+import { tagColor } from '../../components/tagColor';
+import { TagDot } from '../../components/TagDot';
 import { chooseGroup, setTag, type PlayerEdit } from '../../data/playerEdits';
 import { useAppStore } from '../../data/StoreProvider';
 import { PLAYER_STATUSES, type Player, type PlayerStatus, type TagWithId } from '../../data/types';
@@ -121,6 +123,7 @@ export function PlayerSettings({ player, tags }: { player: Player; tags: readonl
                   edit((p) => setTag(p, t.id, on));
                 }}
               />
+              {!t.isArchived && <TagDot color={tagColor(t)} />}
               {t.name}
               {t.isArchived && ' (archived)'}
             </label>

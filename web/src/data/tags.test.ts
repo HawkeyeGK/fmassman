@@ -1,12 +1,13 @@
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { tagColor } from '../components/tagColor';
 import { firebase } from './firebase';
 import { writePlayer } from './players';
 import { createSave } from './saves';
 import { countPlayersWithTag, createTag, deleteTag, loadTags, reorderTags, TagInUseError, updateTag } from './tags';
 import { clearFirestore, signInAs, signOutTestUser } from './testing/emulator';
 import { testPlayer } from './testing/fixtures';
-import type { Tag } from './types';
+import type { Tag, TagColor } from './types';
 
 // Runs against the Auth and Firestore emulators, through the real firestore.rules.
 
@@ -31,6 +32,51 @@ describe('tags', () => {
     expect(created).toEqual({ id: created.id, name: 'First Team', isDefault: false, isArchived: false, order: 0 });
     const snap = await getDoc(doc(firebase().db, 'saves', save.id, 'tags', created.id));
     expect(snap.data()).toEqual({ name: 'First Team', isDefault: false, isArchived: false, order: 0 });
+  });
+
+  it('createTag_StoresNoColourField_WhenTagHasNone', async () => {
+    const save = await createSave('A');
+    const created = await createTag(save.id, { ...newTag('Loans', 0), color: undefined });
+
+    const snap = await getDoc(doc(firebase().db, 'saves', save.id, 'tags', created.id));
+    expect(Object.keys(snap.data()!)).not.toContain('color');
+    expect(Object.keys(created)).not.toContain('color');
+  });
+
+  it('createTag_StoresTheColour_WhenTagHasOne', async () => {
+    const save = await createSave('A');
+    const created = await createTag(save.id, { ...newTag('Loans', 0), color: 'pink' });
+
+    expect(await loadTags(save.id)).toEqual([{ ...created, color: 'pink' }]);
+  });
+
+  it('updateTag_WritesOnlyTheColour_WhenColourNamed', async () => {
+    const save = await createSave('A');
+    const created = await createTag(save.id, newTag('Loans', 0));
+    // The caller's copy is out of date in every other field.
+    await updateTag(save.id, { ...created, name: 'Old name', order: 9, color: 'lime' }, ['color']);
+
+    expect(await loadTags(save.id)).toEqual([{ ...created, color: 'lime' }]);
+  });
+
+  it('updateTag_Throws_WhenColourUnknown', async () => {
+    const save = await createSave('A');
+    const created = await createTag(save.id, newTag('Loans', 0));
+
+    await expect(updateTag(save.id, { ...created, color: 'violet' as TagColor }, ['color'])).rejects.toThrow(
+      'The tag was not saved: color must be one of the palette colours.',
+    );
+    expect(await loadTags(save.id)).toEqual([created]);
+  });
+
+  it('loadTags_ReadsAsTeal_WhenStoredTagHasNoColour', async () => {
+    const save = await createSave('A');
+    // As written before tags had colours.
+    await setDoc(doc(firebase().db, 'saves', save.id, 'tags', 'old'), newTag('Loans', 0));
+
+    const [loaded] = await loadTags(save.id);
+    expect(loaded).toEqual({ id: 'old', ...newTag('Loans', 0) });
+    expect(tagColor(loaded!)).toBe('teal');
   });
 
   it('createTag_Throws_WhenTagInvalid', async () => {

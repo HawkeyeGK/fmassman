@@ -489,6 +489,30 @@ describe('store tags', () => {
     expect((await loadTags(save.id))[0]?.name).toBe('Loaned out');
   });
 
+  it('setTagColor_WritesAndUpdatesTheStore', async () => {
+    const { save, store } = await startWithSave();
+    await store.addTag('Loans');
+    const id = store.getState().tags![0]!.id;
+
+    await store.setTagColor(id, 'blue');
+    expect(store.getState().tags?.[0]?.color).toBe('blue');
+    await store.setTagColor(id, 'slate');
+    expect((await loadTags(save.id))[0]).toEqual({ id, ...tagInput('Loans', 0), color: 'slate' });
+    expect(store.getState().tags).toEqual(await loadTags(save.id));
+  });
+
+  it('setTagColor_KeepsTheColour_WhenTagThenRenamedOrArchived', async () => {
+    const { save, store } = await startWithSave();
+    await store.addTag('Loans');
+    const id = store.getState().tags![0]!.id;
+    await store.setTagColor(id, 'tan');
+
+    await store.renameTag(id, 'Loaned out');
+    await store.setTagArchived(id, true);
+    expect((await loadTags(save.id))[0]).toMatchObject({ name: 'Loaned out', isArchived: true, color: 'tan' });
+    expect(store.getState().tags?.[0]?.color).toBe('tan');
+  });
+
   it('setTagArchived_TurnsDefaultOff', async () => {
     const { save, store } = await startWithSave();
     await store.addTag('Loans');

@@ -11,6 +11,16 @@
   --danger: #f87171;
   --warning: #fbbf24;
   --radius-pill: 999px;
+  /* The tag palette (docs/UI-DESIGN.md section 2), and the text on a pill filled with one. */
+  --tag-teal: #14b8a6;
+  --tag-blue: #3b82f6;
+  --tag-pink: #f472b6;
+  --tag-orange: #fb923c;
+  --tag-lime: #a3e635;
+  --tag-tan: #d4a373;
+  --tag-white: #f1f5f9;
+  --tag-slate: #94a3b8;
+  --tag-text: #0f172a;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -37,6 +47,17 @@ a { color: var(--accent); }
 .pill:hover { border-color: var(--accent); }
 .pill:disabled { opacity: 0.5; cursor: default; border-color: var(--border); }
 .pill.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+/* Tag pills and dots take their colour from --tag-color (components/tagColor.ts). */
+.pill.tag-pill, .pill.tag-pill:hover { border-color: var(--tag-color); }
+.pill.tag-pill.active { background: var(--tag-color); color: var(--tag-text); }
+.tag-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--tag-color);
+}
 
 .centered {
   min-height: 100vh;

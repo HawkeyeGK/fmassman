@@ -9,7 +9,7 @@ import {
   sortTags,
   tagProblems,
 } from './tagConfig';
-import type { TagWithId } from './types';
+import { TAG_COLORS, type TagWithId } from './types';
 
 function tag(id: string, order: number, overrides: Partial<TagWithId> = {}): TagWithId {
   return { id, name: id, isDefault: false, isArchived: false, order, ...overrides };
@@ -121,6 +121,21 @@ describe('tagConfig', () => {
 
   it('tagProblems_ReturnsNothing_ForAValidTag', () => {
     expect(tagProblems({ name: 'First Team', isDefault: true, isArchived: false, order: 0 })).toEqual([]);
+  });
+
+  it('tagProblems_AllowsEachPaletteColour', () => {
+    expect(TAG_COLORS).toEqual(['teal', 'blue', 'pink', 'orange', 'lime', 'tan', 'white', 'slate']);
+    for (const color of TAG_COLORS) {
+      expect(tagProblems({ name: 'Loans', isDefault: false, isArchived: false, order: 0, color })).toEqual([]);
+    }
+  });
+
+  it('tagProblems_RejectsAColourOutsideThePalette', () => {
+    for (const color of ['violet', 'Teal', '#14b8a6', '', 3, null]) {
+      expect(tagProblems({ name: 'Loans', isDefault: false, isArchived: false, order: 0, color })).toEqual([
+        'color must be one of the palette colours',
+      ]);
+    }
   });
 
   it('tagProblems_ListsEachProblem', () => {

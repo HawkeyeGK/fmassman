@@ -4,6 +4,7 @@ import type { PlayerFilter } from '../../components/playerFilter';
 import { baselineRoles } from '../../data/roleConfig';
 import { testPlayer } from '../../data/testing/fixtures';
 import { PLAYER_STATUSES, type Player, type PlayerInput, type TagWithId } from '../../data/types';
+import { rosterColumns } from './rosterColumns';
 import { DEFAULT_SORTING } from './rosterMemory';
 import { neighbours, rosterOrder } from './rosterOrder';
 import { rosterRows } from './rosterRows';
@@ -48,6 +49,21 @@ describe('rosterOrder', () => {
   it('rosterOrder_FollowsTheChosenColumnAndDirection', () => {
     expect(rosterOrder(ROWS, TAGS, view({ sorting: [{ id: 'age', desc: false }] }))).toEqual(['2', '3', '5', '1']);
     expect(rosterOrder(ROWS, TAGS, view({ sorting: [{ id: 'age', desc: true }] }))).toEqual(['1', '5', '3', '2']);
+  });
+
+  it('rosterColumns_PutsAthleticismBetweenSpeedAndTotal', () => {
+    const ids = rosterColumns(TAGS).map((c) => c.id);
+    expect(ids.slice(ids.indexOf('speed'), ids.indexOf('speed') + 3)).toEqual(['speed', 'athleticism', 'total']);
+  });
+
+  it('rosterOrder_SortsByAthleticism', () => {
+    const strong = player('6', { name: 'Fi Bell' });
+    strong.attrs = { ...strong.attrs, Strength: 20, JumpingReach: 20 };
+    const weak = player('7', { name: 'Gu Ash' });
+    weak.attrs = { ...weak.attrs, Strength: 1, JumpingReach: 1 };
+    const rows = rosterRows([weak, PLAYERS[0]!, strong], null, undefined);
+    const sorting = [{ id: 'athleticism', desc: true }];
+    expect(rosterOrder(rows, TAGS, view({ filter: ALL, sorting }))).toEqual(['6', '1', '7']);
   });
 
   it('rosterOrder_AppliesTheNameSearch', () => {

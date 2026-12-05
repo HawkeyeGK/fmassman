@@ -91,7 +91,8 @@ the end.
 ## 3. Derived attributes and role fit
 
 The formulas are carried over unchanged from the previous version of the app.
-*(Owner decision, 2026-11-29)*
+*(Owner decision, 2026-11-29)* Athleticism is the one addition since. *(Owner decision,
+2026-12-05)*
 
 ### Values used in calculations (experimental)
 
@@ -116,6 +117,7 @@ The owner wants to try different approaches here before settling on one. *(Owner
 - Attributes are on the game's 1 to 20 scale.
 - Derived attributes are the average of their attributes as a percentage of 20, to one decimal:
   - Speed: Pace, Acceleration
+  - Athleticism: Pace, Acceleration, Jumping Reach, Strength
   - DNA: Bravery, Composure, Concentration, Determination, Teamwork
   - Aggressive defense: Tackling, Aggression, Bravery, Work Rate, Acceleration, Stamina
   - Cautious defense: Positioning, Concentration, Anticipation, Decisions

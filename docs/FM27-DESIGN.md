@@ -375,8 +375,9 @@ imports: `web/src/calc/`.
 - `valueOf(attr)`: exact → the number; range → `Math.floor((lo + hi) / 2)`; so unknown → 10.
   This is the experimental starting approach in BUSINESS-RULES section 3, kept in one function so
   alternatives can be tried.
-- `derived(attrs)`: Speed, DNA, Aggressive and Cautious defense, Direct and Possession attack,
-  Gegenpress. The formulas are unchanged (BUSINESS-RULES section 3).
+- `derived(attrs)`: Speed, Athleticism, DNA, Aggressive and Cautious defense, Direct and
+  Possession attack, Gegenpress. The formulas are unchanged from FM26, except Athleticism, added
+  on 2026-12-05 and not in the golden fixture (BUSINESS-RULES section 3).
 - `roleFits(player, roles, phase)`: weighted fit, best first. Goalkeepers (`isGoalkeeper`) are
   scored only against Goalkeeper roles, and outfield players never are.
 - `confidence(...)`: one number per role fit and derived attribute (D4).

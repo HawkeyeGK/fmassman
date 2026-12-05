@@ -154,6 +154,7 @@ function PlayerDetails({ player, players }: { player: Player; players: ReadonlyM
           <h2>Ratings</h2>
           <dl className={styles.fields}>
             <Field label="Speed"><ScoreText score={d.speed} /></Field>
+            <Field label="Athleticism"><ScoreText score={d.athleticism} /></Field>
             <Field label="DNA"><ScoreText score={d.dna} /></Field>
             <Field label="Gegenpress"><ScoreText score={d.gegenpress} /></Field>
             <Field label="Aggressive defense"><ScoreText score={d.aggressiveDefense} /></Field>

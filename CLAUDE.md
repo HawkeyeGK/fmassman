@@ -1,8 +1,8 @@
 # CLAUDE.md
 
 Guidance for Claude Code in this repository. Architecture detail is in
-ARCHITECTURAL_CONTEXT.md. Intended behavior is in docs/BUSINESS-RULES.md. Where things run
-is in docs/INFRASTRUCTURE.md.
+ARCHITECTURAL_CONTEXT.md. Intended behavior is in docs/BUSINESS-RULES.md. Page design is in
+docs/UI-DESIGN.md. Where things run is in docs/INFRASTRUCTURE.md.
 
 ## Environment
 Windows with PowerShell. Use PowerShell syntax, not Bash.
@@ -99,6 +99,12 @@ The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
 
 ## Business rules
 - docs/BUSINESS-RULES.md is the intended behavior. Where code disagrees, the code is the bug.
+- Page layout, labels, colors, column choices and starting settings are design, not rules. They
+  are in docs/UI-DESIGN.md. Ask me before changing them, as for any UI choice; once I agree,
+  update that document in the same pull request. A difference between it and the code is not a
+  bug and needs no issue.
+- Don't add to the business rules for a UI decision. Propose a rule only for behavior that would
+  be a bug if it changed.
 - Read the relevant section before changing import, attribute, role-fit, tactic or tag code.
 - Before changing code in an area it covers, check open GitHub issues and their comments for that area.
 - If code deviates from the rules and no issue exists, report it. Do not fix it silently.
@@ -107,8 +113,8 @@ The app is moving from Azure to Google Cloud as part of the FM27 upgrade.
 ## Docs
 When a change alters architecture, the data model, infrastructure or business rules, propose
 the matching doc edit in the same change. I approve doc edits. One home per fact: rules in
-CLAUDE.md and BUSINESS-RULES, architecture in ARCHITECTURAL_CONTEXT, infrastructure in
-docs/INFRASTRUCTURE.md, status in GitHub Issues.
+CLAUDE.md and BUSINESS-RULES, page design in docs/UI-DESIGN.md, architecture in
+ARCHITECTURAL_CONTEXT, infrastructure in docs/INFRASTRUCTURE.md, status in GitHub Issues.
 
 ## Data (Firestore, the project's (default) database)
 - The browser reads and writes Firestore directly, only through web/src/data. Collections

@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-table';
 import { useEffect, useMemo, useState } from 'react';
 import { readHiddenColumns, writeHiddenColumns } from './columnPrefs';
+import { headerClasses } from './headerClasses';
 import { matchesSearch } from './search';
 import styles from './DataTable.module.css';
 
@@ -22,6 +23,8 @@ declare module '@tanstack/react-table' {
   interface ColumnMeta<TData, TValue> {
     /** Right-aligned with tabular figures. */
     numeric?: boolean;
+    /** The cells are ScoreCells, which end in a "±" slot; the heading stops before it. */
+    plusMinus?: boolean;
     /** A heatmap column: cells of one size, no gaps, painted with this colour (FM27-DESIGN section 7.1). */
     heat?: (row: TData) => string | undefined;
   }
@@ -120,7 +123,9 @@ export function DataTable<T>({
                     <th
                       key={h.id}
                       scope="col"
-                      className={`${i === 0 ? styles.pinned : ''} ${h.column.columnDef.meta?.numeric ? styles.numeric : ''} ${h.column.columnDef.meta?.heat ? styles.heatHead : ''}`}
+                      className={headerClasses(h.column.columnDef.meta, i === 0)
+                        .map((name) => styles[name])
+                        .join(' ')}
                       aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
                     >
                       <button type="button" className={styles.sort} onClick={h.column.getToggleSortingHandler()}>

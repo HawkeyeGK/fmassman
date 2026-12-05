@@ -2,12 +2,13 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { personalityRank, personalityTier, playingTimeRank, playingTimeTier, type Tier } from '../../calc/scouting';
-import { plusMinus, type Score } from '../../calc/score';
+import type { Score } from '../../calc/score';
 import { DataTable } from '../../components/DataTable';
 import { initialFilter, matchesFilter, type PlayerFilter } from '../../components/playerFilter';
 import { PlayerFilters } from '../../components/PlayerFilters';
 import { PlayerName } from '../../components/PlayerName';
 import { compareNames } from '../../components/playerNames';
+import { ScoreCell } from '../../components/ScoreCell';
 import { toCalcRoles } from '../../data/roleConfig';
 import { useAppState } from '../../data/StoreProvider';
 import { rosterRow, type BestRole, type RosterRow } from './rosterRows';
@@ -22,17 +23,6 @@ const TIER_CLASS: Record<Tier, string> = {
   strong: styles.strong!,
   warn: styles.warn!,
 };
-
-/** A score with a fixed slot for "±n", empty when the score is exact (FM27-DESIGN section 7.1). */
-function ScoreCell({ score, decimals = 1 }: { score: Score; decimals?: number }) {
-  const pm = plusMinus(score);
-  return (
-    <>
-      {score.value.toFixed(decimals)}
-      <span className={styles.pm}>{pm > 0 ? `±${pm}` : ''}</span>
-    </>
-  );
-}
 
 function BestRoleCell({ best }: { best: BestRole | null }) {
   if (!best) return <span className="muted">–</span>;
@@ -59,7 +49,7 @@ function scoreColumn(id: string, header: string, pick: (r: RosterRow) => Score) 
     header,
     cell: (c) => <ScoreCell score={pick(c.row.original)} />,
     sortDescFirst: true,
-    meta: { numeric: true },
+    meta: { numeric: true, plusMinus: true },
   });
 }
 
@@ -117,7 +107,7 @@ const COLUMNS = [
     header: 'TA',
     cell: (c) => <ScoreCell score={c.row.original.total} decimals={0} />,
     sortDescFirst: true,
-    meta: { numeric: true },
+    meta: { numeric: true, plusMinus: true },
   }),
   scoreColumn('dna', 'DNA', (r) => r.derived.dna),
   scoreColumn('press', 'Press', (r) => r.derived.gegenpress),

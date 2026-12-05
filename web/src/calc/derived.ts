@@ -2,10 +2,11 @@ import { GOALKEEPER_ATTRS, OUTFIELD_ATTRS, highOf, lowOf, valueOf, certaintyOf, 
 import { equalWeights, weightedScore, type Score, type Weights } from './score';
 
 // Derived attributes and total attributes (docs/BUSINESS-RULES.md section 3). The formulas are
-// carried over unchanged from the previous version of the app.
+// carried over unchanged from the previous version of the app, except Athleticism, which is new.
 
 export interface Derived {
   speed: Score;
+  athleticism: Score;
   dna: Score;
   aggressiveDefense: Score;
   cautiousDefense: Score;
@@ -15,6 +16,7 @@ export interface Derived {
 }
 
 const SPEED = equalWeights(['Pace', 'Acceleration']);
+const ATHLETICISM = equalWeights(['Pace', 'Acceleration', 'JumpingReach', 'Strength']);
 const DNA = equalWeights(['Bravery', 'Composure', 'Concentration', 'Determination', 'Teamwork']);
 const AGGRESSIVE_DEFENSE = equalWeights(['Tackling', 'Aggression', 'Bravery', 'WorkRate', 'Acceleration', 'Stamina']);
 const CAUTIOUS_DEFENSE = equalWeights(['Positioning', 'Concentration', 'Anticipation', 'Decisions']);
@@ -36,6 +38,7 @@ const GEGENPRESS: Weights = [
 export function derived(attrs: Attrs): Derived {
   return {
     speed: weightedScore(attrs, SPEED),
+    athleticism: weightedScore(attrs, ATHLETICISM),
     dna: weightedScore(attrs, DNA),
     aggressiveDefense: weightedScore(attrs, AGGRESSIVE_DEFENSE),
     cautiousDefense: weightedScore(attrs, CAUTIOUS_DEFENSE),

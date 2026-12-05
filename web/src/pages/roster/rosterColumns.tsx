@@ -131,6 +131,7 @@ export function rosterColumns(tags: readonly TagWithId[]) {
       meta: { numeric: true },
     }),
     scoreColumn('speed', 'Spd', (r) => r.derived.speed),
+    scoreColumn('athleticism', 'ATH', (r) => r.derived.athleticism),
     col.accessor((r) => r.total.value, {
       id: 'total',
       header: 'TA',

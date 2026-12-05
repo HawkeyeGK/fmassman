@@ -13,6 +13,19 @@ describe('derived', () => {
     expect(derived(attrsOf(1, { Pace: 10, Acceleration: 10 })).speed.value).toBe(50);
   });
 
+  it('derived_CalculatesAthleticismCorrectly', () => {
+    const attrs = attrsOf(1, { Pace: 15, Acceleration: 14, JumpingReach: 12, Strength: 11 });
+    expect(derived(attrs).athleticism.value).toBe(65);
+  });
+
+  it('derived_AthleticismCarriesRangesAndUnknowns', () => {
+    // 15, 12-16 (14), unknown (10), 11: 50 / 80; bottom 39 / 80, top 62 / 80
+    const attrs = attrsOf(1, { Pace: 15, Acceleration: { lo: 12, hi: 16 }, JumpingReach: UNKNOWN, Strength: 11 });
+    const athleticism = derived(attrs).athleticism;
+    expect([athleticism.value, athleticism.low, athleticism.high]).toEqual([62.5, 48.8, 77.5]);
+    expect(athleticism.confidence).toBeCloseTo((1 + (1 - 4 / 19) + 0 + 1) / 4, 10);
+  });
+
   it('derived_CalculatesGegenpressCorrectly', () => {
     // (2 x 50 + 3 x 60) / 560 = 50%
     expect(derived(attrsOf(10)).gegenpress.value).toBe(50);

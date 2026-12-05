@@ -32,6 +32,8 @@ function tagsOf(saveId: string) {
 /** Only the stored fields, so an id or anything else on the object is never written. */
 function stored(tag: Tag): Tag {
   const fields: Tag = { name: tag.name, isDefault: tag.isDefault, isArchived: tag.isArchived, order: tag.order };
+  // Firestore refuses undefined, so a tag without a colour has no color field.
+  if (tag.color !== undefined) fields.color = tag.color;
   const problems = tagProblems(fields);
   if (problems.length > 0) throw new Error(`The tag was not saved: ${problems.join('; ')}.`);
   return fields;

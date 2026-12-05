@@ -60,6 +60,51 @@
   color: var(--muted);
 }
 
+.nameCell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The colour dot and the row of swatches it opens. */
+.picker {
+  position: relative;
+  display: flex;
+}
+
+.dotButton,
+.swatch {
+  display: flex;
+  padding: 0.3rem;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.dotButton:hover,
+.dotButton[aria-expanded='true'],
+.swatch:hover {
+  border-color: var(--border);
+}
+
+.swatches {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.15rem;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+
+.swatch[aria-pressed='true'] {
+  border-color: var(--text);
+}
+
 .error {
   margin: 0 0 0.75rem;
   color: var(--danger);

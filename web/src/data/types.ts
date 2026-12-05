@@ -58,11 +58,16 @@ export interface AttributeHistory {
   byDate: Record<string, Record<AttrKey, Attr>>; // key: in-game date, ISO
 }
 
+/** The tag palette, stored by name; web/src/styles.css holds the colour of each. */
+export const TAG_COLORS = ['teal', 'blue', 'pink', 'orange', 'lime', 'tan', 'white', 'slate'] as const;
+export type TagColor = (typeof TAG_COLORS)[number];
+
 export interface Tag {
   name: string;
   isDefault: boolean;
   isArchived: boolean;
   order: number;
+  color?: TagColor; // absent shows as teal
 }
 
 /** A tag together with its generated document id. */

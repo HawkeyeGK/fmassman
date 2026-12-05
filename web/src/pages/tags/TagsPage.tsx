@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { useAppState, useAppStore } from '../../data/StoreProvider';
 import { normalizeTagName } from '../../data/tagConfig';
 import type { TagWithId } from '../../data/types';
+import { TagColorPicker } from './TagColorPicker';
 import styles from './TagsPage.module.css';
 
 // The current save's tags (docs/FM27-DESIGN.md section 1, BUSINESS-RULES section 5). Every change
@@ -208,7 +209,10 @@ export function TagsPage() {
                   </button>
                 </td>
                 <td>
-                  <NameInput tag={t} onSave={(name) => save(store.renameTag(t.id, name))} />
+                  <div className={styles.nameCell}>
+                    <TagColorPicker tag={t} onChoose={(color) => void save(store.setTagColor(t.id, color))} />
+                    <NameInput tag={t} onSave={(name) => save(store.renameTag(t.id, name))} />
+                  </div>
                 </td>
                 <td>
                   <input

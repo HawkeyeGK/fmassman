@@ -1,8 +1,10 @@
 import { PLAYER_STATUSES, type PlayerStatus, type TagWithId } from '../data/types';
 import { offeredTags, STATUS_LABELS, type PlayerFilter } from './playerFilter';
 import styles from './PlayerFilters.module.css';
+import { tagColor, tagColorStyle, tagPillClass } from './tagColor';
 
-// Status and tag filter pills above a player table. A highlighted pill is chosen.
+// Status and tag filter pills above a player table. A highlighted pill is chosen; a tag pill is
+// bordered in the tag's colour and filled with it when chosen.
 
 function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
   const next = new Set(set);
@@ -42,7 +44,8 @@ export function PlayerFilters({
             <button
               key={t.id}
               type="button"
-              className={`pill${filter.tagIds.has(t.id) ? ' active' : ''}`}
+              className={tagPillClass(filter.tagIds.has(t.id))}
+              style={tagColorStyle(tagColor(t))}
               aria-pressed={filter.tagIds.has(t.id)}
               onClick={() => onChange({ ...filter, tagIds: toggled(filter.tagIds, t.id) })}
             >

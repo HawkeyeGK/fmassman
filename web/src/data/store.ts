@@ -19,7 +19,7 @@ import { InvalidStoredRolesError, loadRoles, loadStoredRolesUnchecked, saveRoles
 import * as saves from './saves';
 import { moveTag, newTag, renameTag, setArchived, setDefault, sortTags } from './tagConfig';
 import * as tags from './tags';
-import type { CardView, Player, PlayerInput, SaveWithId, StoredRole, Tag, TagWithId } from './types';
+import type { CardView, Player, PlayerInput, SaveWithId, StoredRole, Tag, TagColor, TagWithId } from './types';
 
 // The in-memory store for the current save (docs/FM27-DESIGN.md sections 2 and 7). It loads the
 // save list once, and the current save's players once per session. Players are read again only
@@ -89,6 +89,7 @@ export interface AppStore {
   /** Archiving also turns Default off (BUSINESS-RULES section 5). */
   setTagArchived(tagId: string, isArchived: boolean): Promise<void>;
   moveTag(tagId: string, direction: 'up' | 'down'): Promise<void>;
+  setTagColor(tagId: string, color: TagColor): Promise<void>;
   /** Refused with TagInUseError while any player has the tag. */
   deleteTag(tagId: string): Promise<void>;
   /**
@@ -468,6 +469,10 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
       return changeTags((saveId, current) =>
         replaceTag(saveId, current, setArchived(findTag(current, tagId), isArchived), ['isArchived', 'isDefault']),
       );
+    },
+
+    setTagColor(tagId, color) {
+      return changeTags((saveId, current) => replaceTag(saveId, current, { ...findTag(current, tagId), color }, ['color']));
     },
 
     moveTag(tagId, direction) {

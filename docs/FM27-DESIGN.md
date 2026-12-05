@@ -491,7 +491,10 @@ components/                DataTable (with heatmap columns), PlayerFilters (stat
 
 The column chooser remembers hidden columns per table in the browser's local storage, under
 `fmassman.hiddenColumns.<table>`. The Roster remembers its filters and sort per save there too,
-under `fmassman.rosterView.<saveId>`; its name search is kept in memory only. Player Details
+under `fmassman.rosterView.<saveId>`, Role Matrix its filters, view controls and sorts under
+`fmassman.matrixView.<saveId>`, and the Boards side list its tags per board under
+`fmassman.boardTags.<boardId>`; the name searches of the Roster and Role Matrix are kept in memory
+only. Player Details
 works out the Roster's order for Previous and Next from the same columns and table rules
 (`components/tableModel.ts`).
 

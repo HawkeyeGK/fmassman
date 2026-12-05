@@ -1,19 +1,33 @@
 import { createColumnHelper, type ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CATEGORY_ORDER } from '../../calc/categories';
 import { heatColour, heatScale } from '../../calc/heatmap';
 import { DataTable } from '../../components/DataTable';
-import { initialFilter, matchesFilter, type PlayerFilter } from '../../components/playerFilter';
+import { withOfferedTags } from '../../components/filterMemory';
+import { matchesFilter } from '../../components/playerFilter';
 import { PlayerFilters } from '../../components/PlayerFilters';
 import { PlayerName } from '../../components/PlayerName';
 import { compareNames } from '../../components/playerNames';
 import { useAppState } from '../../data/StoreProvider';
+import type { Player, StoredRole, TagWithId } from '../../data/types';
+import {
+  matrixSorting,
+  matrixViewKey,
+  OUTFIELD_CATEGORIES,
+  readMatrixSearch,
+  readMatrixSettings,
+  writeMatrixControls,
+  writeMatrixFilter,
+  writeMatrixSearch,
+  writeMatrixSorting,
+  type MatrixControls,
+} from './matrixMemory';
 import { cellText, matrixColumns, matrixRows, startsWithMyRoles, type MatrixMode, type MatrixRow } from './matrixModel';
 import styles from './MatrixPage.module.css';
 
 // Role Matrix: every player shown against every role shown, as a heatmap (docs/FM27-DESIGN.md
-// sections 1 and 7.1; owner decisions, 2026-12-03).
+// sections 1 and 7.1; owner decisions, 2026-12-03). The filters, view controls, sort and search are
+// remembered.
 
 const MODES: readonly { value: MatrixMode; label: string }[] = [
   { value: 'InPossession', label: 'In possession' },
@@ -27,26 +41,9 @@ const PHASE_LONG = { InPossession: 'in possession', OutPossession: 'out of posse
 const col = createColumnHelper<MatrixRow>();
 
 export function MatrixPage() {
-  const { players, tags, roles, rolesStatus } = useAppState();
-  const [mode, setMode] = useState<MatrixMode>('InPossession');
-  const [category, setCategory] = useState('');
-  const [group, setGroup] = useState('');
-  const [myRolesChoice, setMyRolesChoice] = useState<boolean | null>(null);
-  const [filter, setFilter] = useState<PlayerFilter | null>(null);
+  const { players, tags, roles, rolesStatus, currentSaveId } = useAppState();
 
-  const anyPreferred = roles !== null && startsWithMyRoles(roles);
-  // My roles starts on when any role is preferred; with none it stays off.
-  const myRoles = anyPreferred && (myRolesChoice ?? true);
-  const columns = useMemo(
-    () => (roles ? matrixColumns(roles, mode, { category, myRoles }) : []),
-    [roles, mode, category, myRoles],
-  );
-  const allRows = useMemo(
-    () => (players && roles ? matrixRows([...players.values()], columns, roles, mode, group) : []),
-    [players, roles, columns, mode, group],
-  );
-
-  if (players === null || tags === null || rolesStatus === 'loading' || rolesStatus === 'idle') {
+  if (players === null || tags === null || currentSaveId === null || rolesStatus === 'loading' || rolesStatus === 'idle') {
     return <p className="muted">Loading…</p>;
   }
   if (roles === null) {
@@ -57,8 +54,45 @@ export function MatrixPage() {
     );
   }
 
-  const current = filter ?? initialFilter(tags);
-  const rows = allRows.filter((r) => matchesFilter(r.player, current));
+  // Keyed by save, so each save starts from its own remembered choices.
+  return <Matrix key={currentSaveId} saveId={currentSaveId} players={players} tags={tags} roles={roles} />;
+}
+
+function Matrix({
+  saveId,
+  players,
+  tags,
+  roles,
+}: {
+  saveId: string;
+  players: ReadonlyMap<string, Player>;
+  tags: readonly TagWithId[];
+  roles: readonly StoredRole[];
+}) {
+  const [settings, setSettings] = useState(() => readMatrixSettings(localStorage, saveId, tags));
+  const [search, setSearch] = useState(() => readMatrixSearch(saveId));
+  const { mode, category, group } = settings.controls;
+
+  const anyPreferred = startsWithMyRoles(roles);
+  // My roles starts on when any role is preferred; with none it stays off.
+  const myRoles = anyPreferred && (settings.controls.myRoles ?? true);
+  const columns = useMemo(() => matrixColumns(roles, mode, { category, myRoles }), [roles, mode, category, myRoles]);
+  const allRows = useMemo(
+    () => matrixRows([...players.values()], columns, roles, mode, group),
+    [players, roles, columns, mode, group],
+  );
+  // A tag archived while the page is open (its write finishing late) stops filtering at once.
+  const filter = useMemo(() => withOfferedTags(settings.filter, tags), [settings.filter, tags]);
+  const viewKey = matrixViewKey(mode, category, myRoles);
+  const sorting = matrixSorting(settings.sorts, viewKey, ['name', ...columns.map((c) => c.id)]);
+
+  function setControls(change: Partial<MatrixControls>) {
+    const controls = { ...settings.controls, ...change };
+    setSettings((s) => ({ ...s, controls }));
+    writeMatrixControls(localStorage, saveId, controls);
+  }
+
+  const rows = allRows.filter((r) => matchesFilter(r.player, filter));
   // The colours are scaled to the players and roles shown (FM27-DESIGN section 7.1).
   const scale = heatScale(
     rows.flatMap((r) =>
@@ -111,7 +145,7 @@ export function MatrixPage() {
               type="button"
               className={`pill${mode === m.value ? ' active' : ''}`}
               aria-pressed={mode === m.value}
-              onClick={() => setMode(m.value)}
+              onClick={() => setControls({ mode: m.value })}
             >
               {m.label}
             </button>
@@ -121,9 +155,9 @@ export function MatrixPage() {
           <>
             <label className={styles.select}>
               Roles
-              <select value={category} onChange={(e) => setCategory(e.target.value)}>
+              <select value={category} onChange={(e) => setControls({ category: e.target.value })}>
                 <option value="">All categories</option>
-                {CATEGORY_ORDER.filter((g) => g !== 'Goalkeeper').map((g) => (
+                {OUTFIELD_CATEGORIES.map((g) => (
                   <option key={g} value={g}>
                     {g}
                   </option>
@@ -132,9 +166,9 @@ export function MatrixPage() {
             </label>
             <label className={styles.select}>
               Players
-              <select value={group} onChange={(e) => setGroup(e.target.value)}>
+              <select value={group} onChange={(e) => setControls({ group: e.target.value })}>
                 <option value="">All groups</option>
-                {CATEGORY_ORDER.filter((g) => g !== 'Goalkeeper').map((g) => (
+                {OUTFIELD_CATEGORIES.map((g) => (
                   <option key={g} value={g}>
                     {g}
                   </option>
@@ -148,7 +182,7 @@ export function MatrixPage() {
             type="button"
             className={`pill${myRoles ? ' active' : ''}`}
             aria-pressed={myRoles}
-            onClick={() => setMyRolesChoice(!myRoles)}
+            onClick={() => setControls({ myRoles: !myRoles })}
           >
             My roles
           </button>
@@ -158,7 +192,14 @@ export function MatrixPage() {
           </span>
         )}
       </div>
-      <PlayerFilters tags={tags} filter={current} onChange={setFilter} />
+      <PlayerFilters
+        tags={tags}
+        filter={filter}
+        onChange={(filter) => {
+          setSettings((s) => ({ ...s, filter }));
+          writeMatrixFilter(localStorage, saveId, filter);
+        }}
+      />
 
       {columns.length === 0 ? (
         <p className="muted">
@@ -170,14 +211,25 @@ export function MatrixPage() {
         </p>
       ) : (
         <DataTable
-          // A new view starts with fresh sorting, since its role columns differ.
-          key={`${mode}|${category}|${myRoles}`}
+          // A new view starts at the left of the table, since its role columns differ.
+          key={viewKey}
           tableId="matrix"
           rows={rows}
           columns={tableColumns}
           rowKey={(r) => r.player.uniqueId}
           searchOf={(r) => r.player.name}
-          initialSorting={[{ id: 'name', desc: false }]}
+          controlled={{
+            sorting,
+            onSortingChange: (sorting) => {
+              setSettings((s) => ({ ...s, sorts: { ...s.sorts, [viewKey]: sorting } }));
+              writeMatrixSorting(localStorage, saveId, viewKey, sorting);
+            },
+            search,
+            onSearchChange: (text) => {
+              setSearch(text);
+              writeMatrixSearch(saveId, text);
+            },
+          }}
           emptyText={mode === 'Goalkeepers' ? 'No goalkeepers match the filters.' : 'No players match the filters.'}
           columnChooser={false}
         />

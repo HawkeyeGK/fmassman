@@ -156,18 +156,24 @@ The owner wants to try different approaches here before settling on one. *(Owner
   *(Owner decision, 2026-12-02)*
 - Reset replaces the stored roles with the baseline. *(Owner decision, 2026-11-29)*
 - Roles are shared by every save. *(Owner decision, 2026-11-29)*
-- The owner can mark roles as preferred. Tactics from the previous version are not carried over;
-  preferred roles replace them. *(Owner decision, 2026-12-01)*
-- A player's best role in each phase is the best preferred role. When no preferred role applies
-  to the player in a phase, for example a goalkeeper when only outfield roles are preferred, or
-  when no role is preferred, it is the best of all roles, and the app shows that it is not a
-  preferred one. *(Owner decision, 2026-12-03)*
+- The owner can define named tactics, for example a gegenpress 4-2-3-1 and a counterattacking
+  4-3-3. A tactic has a name and two lists of roles: In possession and Out of possession. Names
+  are unique, ignoring capitals and spaces. Tactics are shared by every save. There is no default
+  tactic. Tactics from the previous version are not carried over. *(Owner decision, 2026-12-06;
+  replaces the 2026-12-01 decision that preferred roles replaced tactics)*
+- Each page that shows best roles has its own tactic choice: No tactic or one of the tactics. The
+  page remembers its choice in this browser, starts on No tactic, and a remembered tactic that was
+  deleted counts as No tactic. *(Owner decision, 2026-12-06)*
+- A player's best role in each phase is the best role within the chosen tactic. When no role of
+  the chosen tactic applies to the player in a phase, for example a goalkeeper when only outfield
+  roles are chosen, or with No tactic, it is the best of all roles, and the app shows that it is
+  not one of the tactic's roles. *(Owner decision, 2026-12-03; tactic wording 2026-12-06)*
 - Best fit for a position group picks the in-possession and out-of-possession pair with the
   highest average score across the group's players being shown. Goalkeepers are matched only with
   goalkeeper roles, and other players only with outfield roles; a pair never mixes the two.
   *(Owner decision, 2026-12-03)*
-- Reset keeps which roles are preferred, for every role that is still in the baseline. A role new
-  to the baseline starts as not preferred. *(Owner decision, 2026-12-01)*
+- Reset replaces the stored roles with the baseline and does not change tactics.
+  *(Owner decision, 2026-12-06)*
 
 ## 5. Tags
 

@@ -1,24 +1,19 @@
-import { createColumnHelper, type ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { categoryRank } from '../../calc/categories';
-import { heatColour, type HeatScale } from '../../calc/heatmap';
+import { heatColour } from '../../calc/heatmap';
 import type { Phase } from '../../calc/roleFit';
-import { DataTable } from '../../components/DataTable';
 import { toCalcRoles } from '../../data/roleConfig';
 import { useAppState } from '../../data/StoreProvider';
 import type { Player } from '../../data/types';
 import { cellText } from '../matrix/matrixModel';
 import { rosterRow } from '../roster/rosterRows';
-import { colourScale, roleList, type RoleListRow } from './playerModel';
+import { colourScale, roleCells, roleColumns, roleGridRows } from './playerModel';
 import styles from './PlayerPage.module.css';
 import { PlayerHeader } from './PlayerHeader';
 
 // Player Details (docs/FM27-DESIGN.md section 1; owner decisions, 2026-12-03 and 2026-12-06): the
 // header (title row and a card of profile, position, contract, the attributes in the game's layout
-// and ratings, with every edit in place) and the player's fit for every role.
-
-const roleCol = createColumnHelper<RoleListRow>();
+// and ratings, with every edit in place) and the player's fit for every role, as a grid with a column for each role category.
 
 const PHASES: readonly { value: Phase; label: string }[] = [
   { value: 'InPossession', label: 'In possession' },
@@ -52,7 +47,8 @@ function PlayerDetails({ player, players }: { player: Player; players: ReadonlyM
     const preferredIds = new Set((roles ?? []).filter((r) => r.preferred).map((r) => r.id));
     return rosterRow(player, roles ? toCalcRoles(roles) : null, preferredIds, lastGameDate);
   }, [player, roles, lastGameDate]);
-  const list = useMemo(() => (roles ? roleList(player, roles, phase) : []), [player, roles, phase]);
+  const columns = useMemo(() => (roles ? roleColumns(roleCells(player, roles, phase)) : []), [player, roles, phase]);
+  const gridRows = useMemo(() => roleGridRows(columns), [columns]);
   const scale = useMemo(
     () => (roles ? colourScale(players.values(), player, roles, phase) : null),
     [players, player, roles, phase],
@@ -88,55 +84,48 @@ function PlayerDetails({ player, players }: { player: Player; players: ReadonlyM
       ) : (
         <>
           <p className={`muted ${styles.legend}`}>
-            <span className={styles.star}>★</span> marks a preferred role. Click a heading to sort.
+            <span className={styles.star}>★</span> marks a preferred role.
           </p>
-          <DataTable
-            tableId="player-roles"
-            rows={list}
-            columns={roleColumns(scale)}
-            rowKey={(r) => r.id}
-            searchOf={(r) => r.name}
-            initialSorting={[{ id: 'score', desc: true }]}
-            emptyText="No roles."
-            columnChooser={false}
-            toolbar={false}
-          />
+          <div className={styles.gridScroll}>
+            <table className={styles.grid}>
+              <thead>
+                <tr>
+                  {columns.map((c) => (
+                    <th key={c.category} scope="col">
+                      {c.category}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {gridRows.map((cells, i) => (
+                  <tr key={i}>
+                    {cells.map((cell, j) =>
+                      cell === null ? (
+                        <td key={columns[j]!.category} className={styles.empty}>
+                          –
+                        </td>
+                      ) : (
+                        <td key={cell.id} style={{ background: heatColour(scale, cell.score.value) }}>
+                          <span className={styles.cellScore}>{cellText(cell.score)}</span>
+                          <span className={styles.cellName}>
+                            {cell.preferred && (
+                              <span className={styles.star} title="Preferred role" aria-label="Preferred role">
+                                ★{' '}
+                              </span>
+                            )}
+                            {cell.name}
+                          </span>
+                        </td>
+                      ),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </section>
   );
-}
-
-/** The role list's columns; the score is coloured on the scale and sorts by the calculated score. */
-function roleColumns(scale: HeatScale): ColumnDef<RoleListRow, any>[] {
-  return [
-    roleCol.accessor('name', {
-      id: 'name',
-      header: 'Role',
-      sortingFn: (a, b) => a.original.name.localeCompare(b.original.name),
-      cell: (c) => (
-        <>
-          {c.row.original.preferred && (
-            <span className={styles.star} title="Preferred role" aria-label="Preferred role">
-              ★{' '}
-            </span>
-          )}
-          {c.getValue()}
-        </>
-      ),
-    }),
-    roleCol.accessor((r) => categoryRank(r.category), {
-      id: 'category',
-      header: 'Category',
-      sortDescFirst: false,
-      cell: (c) => c.row.original.category,
-    }),
-    roleCol.accessor((r) => r.score.value, {
-      id: 'score',
-      header: 'Score',
-      cell: (c) => cellText(c.row.original.score),
-      sortDescFirst: true,
-      meta: { heat: (r: RoleListRow) => heatColour(scale, r.score.value) },
-    }),
-  ];
 }

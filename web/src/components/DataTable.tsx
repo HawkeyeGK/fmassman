@@ -37,7 +37,6 @@ export function DataTable<T>({
   initialSorting = [],
   emptyText,
   columnChooser = true,
-  toolbar = true,
   controlled,
 }: {
   /** Names the table; the column chooser remembers its hidden columns under it. */
@@ -53,8 +52,6 @@ export function DataTable<T>({
   emptyText: string;
   /** Offer the column chooser; without it every column shows. */
   columnChooser?: boolean;
-  /** Show the name search and the row count above the table; a short fixed list leaves them out. */
-  toolbar?: boolean;
   /** Given by a page that keeps the sort and search itself, to remember them; without it the table does. */
   controlled?: {
     sorting: SortingState;
@@ -93,34 +90,32 @@ export function DataTable<T>({
 
   return (
     <div>
-      {toolbar && (
-        <div className={styles.tools}>
-          <input
-            type="search"
-            className={styles.search}
-            placeholder="Search names"
-            aria-label="Search names"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {columnChooser && (
-            <details className={styles.chooser}>
-              <summary className="pill">Columns</summary>
-              <div className={styles.chooserList}>
-                {hideable.map((c) => (
-                  <label key={c.id}>
-                    <input type="checkbox" checked={c.getIsVisible()} onChange={c.getToggleVisibilityHandler()} />
-                    {typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id}
-                  </label>
-                ))}
-              </div>
-            </details>
-          )}
-          <span className="muted">
-            {shown.length} of {rows.length}
-          </span>
-        </div>
-      )}
+      <div className={styles.tools}>
+        <input
+          type="search"
+          className={styles.search}
+          placeholder="Search names"
+          aria-label="Search names"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {columnChooser && (
+          <details className={styles.chooser}>
+            <summary className="pill">Columns</summary>
+            <div className={styles.chooserList}>
+              {hideable.map((c) => (
+                <label key={c.id}>
+                  <input type="checkbox" checked={c.getIsVisible()} onChange={c.getToggleVisibilityHandler()} />
+                  {typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id}
+                </label>
+              ))}
+            </div>
+          </details>
+        )}
+        <span className="muted">
+          {shown.length} of {rows.length}
+        </span>
+      </div>
 
       <div className={styles.scroll}>
         <table className={styles.table}>

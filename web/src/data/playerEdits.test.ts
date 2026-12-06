@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addedTagProblems, chooseGroup, editProblems, setTag } from './playerEdits';
+import { addedTagProblems, chooseColour, chooseGroup, editProblems, setTag } from './playerEdits';
 import { testPlayer } from './testing/fixtures';
 
 describe('playerEdits', () => {
@@ -83,5 +83,20 @@ describe('playerEdits', () => {
     expect(editProblems({ positionGroup: 'Striker' })).toEqual([
       'positionGroup and positionGroupSetByOwner must change together',
     ]);
+  });
+
+  it('chooseColour_SetsOrClearsTheOverride', () => {
+    expect(chooseColour('CB/DM')).toEqual({ colourCombo: 'CB/DM' });
+    expect(chooseColour(null)).toEqual({ colourCombo: null });
+  });
+
+  it('editProblems_AcceptsAColourCodeOrNull', () => {
+    expect(editProblems({ colourCombo: 'CF/AM/W' })).toEqual([]);
+    expect(editProblems({ colourCombo: null })).toEqual([]);
+  });
+
+  it('editProblems_RejectsAColourThatIsNotInThePalette', () => {
+    expect(editProblems({ colourCombo: 'GK/CF' })).toEqual(['colour GK/CF is not one of the position colours']);
+    expect(editProblems({ colourCombo: 7 as never })).toEqual(['colour 7 is not one of the position colours']);
   });
 });

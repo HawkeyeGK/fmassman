@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { STATUS_LABELS } from '../../components/playerFilter';
+import { COMBO_COLOURS, comboTitle, playerComboCode } from '../../calc/positionColours';
 import { PositionGroupSelect } from '../../components/PositionGroupSelect';
 import { tagColor } from '../../components/tagColor';
 import { TagDot } from '../../components/TagDot';
-import { chooseGroup, setTag, type PlayerEdit } from '../../data/playerEdits';
+import { chooseColour, chooseGroup, setTag, type PlayerEdit } from '../../data/playerEdits';
 import { useAppStore } from '../../data/StoreProvider';
 import { PLAYER_STATUSES, type Player, type PlayerStatus, type TagWithId } from '../../data/types';
 import { tagsShown } from './playerModel';
@@ -101,6 +102,25 @@ export function PlayerSettings({ player, tags }: { player: Player; tags: readonl
         <label className={styles.field}>
           Position group
           <PositionGroupSelect player={player} disabled={busy} onChoose={(group) => edit((p) => chooseGroup(p, group))} />
+        </label>
+        <label className={styles.field}>
+          Position colour
+          <select
+            value={player.colourCombo ?? ''}
+            disabled={busy}
+            onChange={(e) => {
+              // Read the choice now: the edit runs later, after React has put the select back.
+              const code = e.target.value === '' ? null : e.target.value;
+              edit(() => chooseColour(code));
+            }}
+          >
+            <option value="">Automatic (from positions: {playerComboCode({ ...player, colourCombo: null }) ?? 'no colour'})</option>
+            {COMBO_COLOURS.map((c) => (
+              <option key={c.code} value={c.code}>
+                {comboTitle(c.code)}
+              </option>
+            ))}
+          </select>
         </label>
         <span className="muted" aria-live="polite">
           {busy ? 'Saving…' : ''}

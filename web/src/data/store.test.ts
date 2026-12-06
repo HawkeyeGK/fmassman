@@ -772,9 +772,9 @@ describe('store boards', () => {
     await store.loadBoards();
     const id = await store.createBoard('Depth');
     await store.renameBoard(id, 'Squad depth');
-    await store.setBoardOptions(id, { cardView: 'contract', snap: false });
+    await store.setBoardOptions(id, { snap: false });
 
-    const expected = { id, name: 'Squad depth', order: 0, cardView: 'contract', snap: false, cards: {}, headings: [] };
+    const expected = { id, name: 'Squad depth', order: 0, cardLayout: 2, snap: false, cards: {}, headings: [] };
     expect(store.getState().boards).toEqual([expected]);
     expect(await loadBoards(save.id)).toEqual([expected]);
   });
@@ -823,6 +823,91 @@ describe('store boards', () => {
     const id = await store.createBoard('Depth');
     await expect(store.editBoard(id, () => placeCard('a/b', { x: 0, y: 0 }))).rejects.toThrow('The board was not changed');
     expect(store.getState().boards?.[0]?.cards).toEqual({});
+  });
+
+  describe('boards saved for the earlier card size', () => {
+    // An old board: 200-wide cards, a view chosen, no layout marker.
+    const old = { cardView: 'contract' as const, snap: false, cards: { a: { x: 200, y: 116 } }, headings: [{ id: 'h', text: 'GK', x: 100, y: 58 }] };
+    const converted = { cardLayout: 2, snap: false, cards: { a: { x: 322, y: 176 } }, headings: [{ id: 'h', text: 'GK', x: 161, y: 88 }] };
+
+    async function startWithOldBoard() {
+      const { save, store } = await startWithSave();
+      const board = await storeBoard(save.id, { name: 'Depth', order: 0, ...old });
+      await store.loadBoards();
+      return { save, store, id: board.id };
+    }
+
+    it('loadBoards_WritesNothing_ForAnOldBoard', async () => {
+      const { save } = await startWithOldBoard();
+      expect(await loadBoards(save.id)).toMatchObject([{ name: 'Depth', ...old }]);
+    });
+
+    it('editBoard_StoresTheConvertedPositionsAndMarker_OnTheFirstChange', async () => {
+      const { save, store, id } = await startWithOldBoard();
+      await store.editBoard(id, () => placeCard('b', { x: 0, y: 0 }));
+
+      const stored = (await loadBoards(save.id))[0]!;
+      expect(stored).toMatchObject({ ...converted, cards: { ...converted.cards, b: { x: 0, y: 0 } } });
+      expect(stored).not.toHaveProperty('cardView');
+      expect(store.getState().boards?.[0]).toEqual(stored);
+    });
+
+    it('editBoard_ConvertsOnce_WhenChangedAgain', async () => {
+      const { save, store, id } = await startWithOldBoard();
+      await store.editBoard(id, () => placeCard('b', { x: 0, y: 0 }));
+      await store.editBoard(id, () => placeCard('c', { x: 20, y: 20 }));
+
+      expect((await loadBoards(save.id))[0]?.cards).toEqual({ ...converted.cards, b: { x: 0, y: 0 }, c: { x: 20, y: 20 } });
+    });
+
+    it('editBoard_WritesNothing_WhenTheChangeIsEmpty', async () => {
+      const { save, store, id } = await startWithOldBoard();
+      await store.editBoard(id, () => ({}));
+      expect(await loadBoards(save.id)).toMatchObject([{ ...old }]);
+    });
+
+    it('editBoard_ConvertsHeadingsTheChangeDidNotTouch', async () => {
+      const { save, store, id } = await startWithOldBoard();
+      await store.editBoard(id, (b) => addHeading(b, 'h2', 'Defence', { x: 0, y: 0 }));
+
+      const stored = (await loadBoards(save.id))[0]!;
+      expect(stored.headings).toEqual([...converted.headings, { id: 'h2', text: 'Defence', x: 0, y: 0 }]);
+      expect(stored.cards).toEqual(converted.cards);
+    });
+
+    it('renameBoard_StoresTheConvertedLayout', async () => {
+      const { save, store, id } = await startWithOldBoard();
+      await store.renameBoard(id, 'Squad depth');
+      expect(await loadBoards(save.id)).toMatchObject([{ name: 'Squad depth', ...converted }]);
+    });
+
+    it('setBoardOptions_StoresTheConvertedLayout_WithSnapAsItWas', async () => {
+      const { save, store, id } = await startWithOldBoard();
+      await store.setBoardOptions(id, { snap: true });
+      const stored = (await loadBoards(save.id))[0]!;
+      // Converted before snapping was turned on, so the owner's arrangement is not rounded.
+      expect(stored).toMatchObject({ ...converted, snap: true });
+    });
+
+    it('moveBoard_StoresTheConvertedLayout_OfTheBoardsWhoseOrderChanges', async () => {
+      const { save, store } = await startWithSave();
+      const { id } = await storeBoard(save.id, { name: 'Depth', order: 0, ...old });
+      const second = await storeBoard(save.id, { name: 'Second', order: 1, ...old });
+      await store.loadBoards();
+      await store.moveBoard(second.id, 'left');
+
+      const stored = await loadBoards(save.id);
+      expect(stored.map((b) => [b.id, b.order, b.cardLayout])).toEqual([
+        [second.id, 0, 2],
+        [id, 1, 2],
+      ]);
+    });
+
+    it('deleteBoard_WritesNoConversion', async () => {
+      const { save, store, id } = await startWithOldBoard();
+      await store.deleteBoard(id);
+      expect(await loadBoards(save.id)).toEqual([]);
+    });
   });
 
   it('loadBoards_ReadsOnce_WhenCalledTwiceAtOnce', async () => {

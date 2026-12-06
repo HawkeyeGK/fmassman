@@ -34,7 +34,7 @@ describe('boardConfig', () => {
     expect(newBoard([board('a', 0), board('b', 4)], '  Squad   depth ')).toEqual({
       name: 'Squad depth',
       order: 5,
-      cardView: 'roles',
+      cardLayout: 2,
       snap: true,
       cards: {},
       headings: [],

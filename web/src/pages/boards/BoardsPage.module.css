@@ -187,24 +187,131 @@
   box-shadow: 0 0 0 2px var(--accent);
 }
 
-/* Keeps the card's height; the position colour now fills the whole tile. */
-.strip {
-  height: 6px;
+/* The card: a fixed size for every card (docs/FM27-DESIGN.md section 12). */
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 9px;
 }
 
-/* A tile filled with the player's position colour: text and the pieces on it follow its colour. */
-.tile .line {
-  color: inherit;
+.cardTop {
+  position: relative;
+  flex: none;
+  height: 22px;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-.tile .lineLabel,
-.tile .pm {
-  color: inherit;
+.cardMiddle {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+/* Role pairs: a position code, then In possession and Out of possession side by side. */
+.pairs {
+  flex: 1;
+  min-width: 0;
+}
+
+.pairHeader,
+.pairRow {
+  display: grid;
+  grid-template-columns: 22px 1fr 1fr;
+  column-gap: 4px;
+}
+
+.pairHeader {
+  height: 14px;
+  font-size: 0.58rem;
+  line-height: 14px;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
+.pairRow {
+  height: 26px;
+  align-items: center;
+}
+
+.pairCode {
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.pairCell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.roleName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.58rem;
   opacity: 0.8;
 }
 
-.tile .lineValue {
-  color: inherit;
+.score {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.pairEmpty {
+  opacity: 0.6;
+}
+
+.more {
+  font-size: 0.6rem;
+  font-weight: 700;
+  cursor: help;
+}
+
+/* The right column: contract facts and the foot icons, set off by a rule. */
+.facts {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 108px;
+  margin-left: 6px;
+  padding-left: 6px;
+  border-left: 1px solid currentColor;
+  border-left-color: color-mix(in srgb, currentColor 35%, transparent);
+  font-size: 0.7rem;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  height: 26px;
+  line-height: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fact > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.factLabel {
+  font-size: 0.55rem;
+  opacity: 0.75;
+}
+
+.playingTime {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On a coloured tile the amber warning is hard to read, so it is bold and underlined instead. */
+.warn {
+  color: var(--warning);
 }
 
 .tile .warn {
@@ -213,9 +320,35 @@
   text-decoration: underline;
 }
 
+.loan {
+  margin-left: 0.3rem;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  font-size: 0.6rem;
+}
+
 .tile .loan {
   background: transparent;
   box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* Dark, so the footprint colours read on every tile colour. */
+.feet {
+  display: flex;
+  align-self: flex-start;
+  gap: 4px;
+  margin-top: auto;
+  padding: 3px 5px;
+  border-radius: 6px;
+  background: #0f172a;
+}
+
+.pm {
+  margin-left: 2px;
+  font-size: 0.6rem;
+  font-weight: 400;
+  opacity: 0.8;
 }
 
 /* Scouted: the name's blue is lost on a coloured tile, so mark it another way. */
@@ -228,83 +361,29 @@
   border-color: var(--accent);
 }
 
-/* In the card's top spacer, so it takes no room from the name row. */
+/* Room for the label at the top row's right end. */
+.scoutedTile .cardTop {
+  padding-right: 46px;
+}
+
+/* Over the top row's right end. */
 .scoutedLabel {
   position: absolute;
   top: 1px;
-  right: 8px;
+  right: 0;
   font-size: 0.55rem;
   font-weight: 700;
   line-height: 10px;
   opacity: 0.85;
 }
 
-.cardBody {
-  padding: 6px 9px;
-}
-
-.cardTop {
-  height: 20px;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.line {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  height: 18px;
-  font-size: 0.75rem;
-  line-height: 18px;
-  color: var(--muted);
-}
-
-.lineLabel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lineValue {
-  flex: none;
-  max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.fallback {
-  font-style: italic;
-}
-
-.warn {
-  color: var(--warning);
-}
-
-/* A fixed slot for "±n", empty when the score is exact (section 7.1). */
-.pm {
-  display: inline-block;
-  min-width: 1.8rem;
-  text-align: right;
-  color: var(--muted);
-}
-
-.loan {
-  margin-left: 0.3rem;
-  padding: 0 0.35rem;
-  border-radius: var(--radius-pill);
-  background: var(--border);
-  font-size: 0.65rem;
-}
-
 .chips {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: 4px;
   height: 18px;
-  margin-top: 6px;
+  margin-top: 4px;
   overflow: hidden;
 }
 

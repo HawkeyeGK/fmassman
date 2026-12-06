@@ -33,7 +33,7 @@ import {
   type Rect,
   type View,
 } from './boardGeometry';
-import { CARD_WIDTH, cardContent, cardHeight, type CardContent } from './cardModel';
+import { CARD_HEIGHT, CARD_WIDTH, cardContent, type CardContent } from './cardModel';
 import { PLAYER_DRAG_TYPE } from './sidePlayers';
 import { readView, writeView } from './viewMemory';
 import styles from './BoardsPage.module.css';
@@ -72,8 +72,8 @@ export function BoardCanvas({
   players,
   tags,
   roles,
-  preferredIds,
   lastGameDate,
+  layoutSaved,
   storage,
   onEdit,
 }: {
@@ -81,8 +81,9 @@ export function BoardCanvas({
   players: ReadonlyMap<string, Player>;
   tags: readonly TagWithId[];
   roles: readonly Role[] | null;
-  preferredIds: ReadonlySet<string>;
   lastGameDate: string | undefined;
+  /** False while the board is still stored for the earlier card sizes: its remembered view belongs to those positions. */
+  layoutSaved: boolean;
   storage: KeyValueStorage;
   /** Writes a change; resolves once stored, rejects (and the page shows why) when it fails. */
   onEdit: (change: (board: BoardWithId) => BoardItemsEdit) => Promise<boolean>;
@@ -102,7 +103,6 @@ export function BoardCanvas({
   const drag = useRef<Drag | null>(null);
 
   const viewNow = view ?? { x: 40, y: 40, zoom: 1 };
-  const height = cardHeight(board.cardView);
 
   // Cards whose player is not in the save are not drawn: the player has been deleted.
   const cardIds = useMemo(() => {
@@ -113,9 +113,9 @@ export function BoardCanvas({
 
   const contents = useMemo(() => {
     const map = new Map<string, CardContent>();
-    for (const id of cardIds) map.set(id, cardContent(players.get(id)!, board.cardView, tags, roles, preferredIds, lastGameDate));
+    for (const id of cardIds) map.set(id, cardContent(players.get(id)!, tags, roles, lastGameDate));
     return map;
-  }, [cardIds, players, board.cardView, tags, roles, preferredIds, lastGameDate]);
+  }, [cardIds, players, tags, roles, lastGameDate]);
 
   const positionOf = useCallback(
     (key: string, stored: BoardPoint | undefined): BoardPoint | undefined => live?.[key] ?? pending?.[key] ?? stored,
@@ -127,14 +127,14 @@ export function BoardCanvas({
     const list: { id: string; rect: Rect }[] = [];
     for (const id of cardIds) {
       const p = positionOf(cardKey(id), board.cards[id]);
-      if (p) list.push({ id: cardKey(id), rect: { x: p.x, y: p.y, width: CARD_WIDTH, height } });
+      if (p) list.push({ id: cardKey(id), rect: { x: p.x, y: p.y, width: CARD_WIDTH, height: CARD_HEIGHT } });
     }
     for (const h of board.headings) {
       const p = positionOf(headingKey(h.id), h)!;
       list.push({ id: headingKey(h.id), rect: { x: p.x, y: p.y, width: headingWidth(h.text), height: HEADING_HEIGHT } });
     }
     return list;
-  }, [cardIds, board.cards, board.headings, positionOf, height]);
+  }, [cardIds, board.cards, board.headings, positionOf]);
 
   // Selection only ever holds items still on the board.
   const present = useMemo(() => new Set(items.map((i) => i.id)), [items]);
@@ -150,13 +150,15 @@ export function BoardCanvas({
     return { x: clientX - r.left, y: clientY - r.top };
   }
 
-  // Opening a board shows its remembered view, or fits it the first time.
+  // Opening a board shows its remembered view, or fits it the first time. A board not yet stored for
+  // the fixed card is shown converted, so a view remembered for its old positions would show empty
+  // space; it is fitted instead (owner decision, 2026-12-06).
   useLayoutEffect(() => {
     setSelected(new Set());
     setEditing(null);
     setLive(null);
     setPending(null);
-    setView(readView(storage, board.id) ?? fitView(items.map((i) => i.rect), screenSize()));
+    setView((layoutSaved ? readView(storage, board.id) : null) ?? fitView(items.map((i) => i.rect), screenSize()));
     // Only on opening a board: later item changes must not move the view.
   }, [board.id, storage]);
 
@@ -343,7 +345,7 @@ export function BoardCanvas({
     e.preventDefault();
     const point = screenToBoard(screenPoint(e.clientX, e.clientY), viewNow);
     // The card's top-left corner lands so the pointer is near the top middle of the card.
-    const at = snapPoint({ x: point.x - CARD_WIDTH / 2, y: point.y - 16 }, board.snap);
+    const at = snapPoint({ x: point.x - CARD_WIDTH / 2, y: point.y - 11 }, board.snap);
     setSelected(new Set([cardKey(uniqueId)]));
     commit(() => placeCard(uniqueId, at), { [cardKey(uniqueId)]: at });
   }
@@ -396,7 +398,6 @@ export function BoardCanvas({
               itemKey={cardKey(id)}
               player={players.get(id)!}
               content={contents.get(id)!}
-              view={board.cardView}
               x={p.x}
               y={p.y}
               selected={selection.has(cardKey(id))}

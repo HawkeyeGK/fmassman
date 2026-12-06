@@ -23,7 +23,7 @@ Built so far for FM27 (cutover step 5, PR #83, step 6, and step 7 PRs A to K):
   status and tag filters; `src/auth` handles Google sign-in; the Roster, Role Matrix, Role Pairs,
   Player Details, Player Tags, Boards, Saves, Roles, Tags and Import pages are built. Boards has
   no drag or pan-zoom library: `src/pages/boards` holds the board maths (snap, zoom, Fit, box
-  selection) and the card views as plain functions, and the canvas handles pointer events itself.
+  selection) and the fixed board card's content as plain functions, and the canvas handles pointer events itself.
 - `firestore.rules` and `tests/rules/`: owner-only access, tested in the Firestore emulator.
 - `firebase.json`, `.firebaserc`, `scripts/`: Firebase config, the emulator and JDK scripts and
   the post-deploy smoke test (tested in `tests/scripts/`).

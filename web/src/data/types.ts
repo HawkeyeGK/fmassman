@@ -95,7 +95,8 @@ export interface BoardHeading extends BoardPoint {
 export interface Board {
   name: string;
   order: number; // tab order
-  cardView: CardView;
+  cardView?: CardView; // earlier boards only: the view chosen for the earlier card sizes, removed when the board is converted
+  cardLayout?: number; // 2 once the card positions are saved for the fixed card size; absent on earlier boards
   snap: boolean;
   cards: Record<string, BoardPoint>; // key: player uniqueId
   headings: BoardHeading[];

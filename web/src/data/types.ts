@@ -97,6 +97,7 @@ export interface Board {
   order: number; // tab order
   cardView?: CardView; // earlier boards only: the view chosen for the earlier card sizes, removed when the board is converted
   cardLayout?: number; // 2 once the card positions are saved for the fixed card size; absent on earlier boards
+  tacticId?: string; // the tactic whose roles the cards show; absent means No tactic
   snap: boolean;
   cards: Record<string, BoardPoint>; // key: player uniqueId
   headings: BoardHeading[];

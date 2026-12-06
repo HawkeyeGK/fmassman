@@ -497,3 +497,41 @@
   justify-content: flex-end;
   gap: 0.5rem;
 }
+
+/* One phase shown: the pair is a single wide cell, so the full role name has the room of both columns
+   and is drawn larger, still above its score. The row height is the same, so the card keeps its size. */
+.pairsOne .pairHeader,
+.pairsOne .pairRow {
+  grid-template-columns: 22px 1fr;
+}
+
+.pairSingle .roleName {
+  font-size: 0.68rem;
+  opacity: 1;
+}
+
+.pairSingle .score {
+  font-size: 0.78rem;
+}
+
+.phaseGroup {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.select {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+}
+
+.select select {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  color-scheme: dark;
+}

@@ -723,6 +723,11 @@ chosen in FM26 because it was the easiest path then, not as a requirement.
 - Each card is filled with the player's position colour (docs/UI-DESIGN.md) and shows the name with the pill (a Scouted player has a dashed border and a "Scouted" label, section 7.1), a pair of best roles for each position, age, contract expiry, wage, playing time, foot icons, and the player's tags. All cards are one fixed size (322 by 176 board pixels) and have one layout. Cards follow section 7.1.
 - Pan and zoom are remembered per board in the browser only, so moving around never writes to
   Firestore.
+- A board has an optional tactic, chosen from the toolbar (No tactic, then each tactic) and saved
+  on the board at once; every card then shows the best roles of the tactic's In and Out role
+  lists only. The toolbar also has a Both / In possession / Out of possession switch for the role
+  pairs, remembered per board in the browser only (key `fmassman.boardPhase.<boardId>`); a board
+  with nothing remembered shows Both.
 
 **Data.**
 
@@ -730,6 +735,7 @@ chosen in FM26 because it was the easiest path then, not as a requirement.
 interface Board {                 // saves/{saveId}/boards/{boardId}
   name: string;
   order: number;                  // tab order
+  tacticId?: string;              // the tactic the cards use (config/tactics id); absent means No tactic
   cardLayout?: 2;                 // positions are saved for the fixed card size; absent on boards saved before it
   cardView?: 'roles' | 'contract' | 'registration'; // earlier boards only; removed when the board is converted
   snap: boolean;
@@ -754,6 +760,10 @@ interface Board {                 // saves/{saveId}/boards/{boardId}
   until the owner changes the board (a move, a drop, a removal, a heading, rename, snap or tab move);
   that write also stores the converted positions and `cardLayout: 2` and removes `cardView`. New boards are
   created with `cardLayout: 2` and no `cardView`.
+- `tacticId` is written alone, with the board's other fields untouched, and removed (field delete)
+  when the owner picks No tactic. If the stored tactic no longer exists in `config/tactics`, the
+  board is shown as No tactic; the stored id is left as it is until the owner next picks a tactic.
+  The tactics are loaded once into the store, as for the other pages. New boards have no `tacticId`.
 - The existing security rule for everything under a save covers boards.
 
 **Settled for the build (owner, 2026-12-04).**

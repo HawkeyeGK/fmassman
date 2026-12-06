@@ -6,6 +6,7 @@ import {
   newBoard,
   renameBoard,
   sortBoards,
+  withBoardTactic,
   type BoardItemsEdit,
   type BoardWithId,
 } from './boardConfig';
@@ -122,7 +123,8 @@ export interface AppStore {
   createBoard(name: string): Promise<string>;
   renameBoard(boardId: string, name: string): Promise<void>;
   moveBoard(boardId: string, direction: 'left' | 'right'): Promise<void>;
-  setBoardOptions(boardId: string, options: { snap?: boolean }): Promise<void>;
+  /** snap, or tacticId (null for No tactic). */
+  setBoardOptions(boardId: string, options: { snap?: boolean; tacticId?: string | null }): Promise<void>;
   deleteBoard(boardId: string): Promise<void>;
   /** Changes a board's cards and headings, worked out from the board the earlier edits left. */
   editBoard(boardId: string, change: (board: BoardWithId) => BoardItemsEdit): Promise<void>;
@@ -575,10 +577,12 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
 
     setBoardOptions(boardId, options) {
       return changeBoards(async (saveId, current) => {
-        const fields = (['snap'] as const).filter((f) => f in options);
+        const fields = (['snap', 'tacticId'] as const).filter((f) => options[f] !== undefined);
         // Converted before the new snap setting applies, so the positions are rounded as the owner saw them.
         const stored = fields.length > 0 ? await storeConverted(saveId, findBoard(current, boardId)) : findBoard(current, boardId);
-        const board = { ...stored, ...options };
+        let board = stored;
+        if (options.snap !== undefined) board = { ...board, snap: options.snap };
+        if (options.tacticId !== undefined) board = withBoardTactic(board, options.tacticId);
         if (fields.length > 0) await boards.updateBoard(saveId, board, fields);
         return { next: replaced(current, board), result: undefined };
       });

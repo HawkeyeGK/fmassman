@@ -21,7 +21,7 @@ import {
   type BoardWithId,
 } from '../../data/boardConfig';
 import type { KeyValueStorage } from '../../data/store';
-import type { BoardPoint, Player, TagWithId } from '../../data/types';
+import type { BoardPoint, Player, Tactic, TagWithId } from '../../data/types';
 import { BoardCard } from './BoardCard';
 import {
   boxBetween,
@@ -33,7 +33,7 @@ import {
   type Rect,
   type View,
 } from './boardGeometry';
-import { CARD_HEIGHT, CARD_WIDTH, cardContent, type CardContent } from './cardModel';
+import { CARD_HEIGHT, CARD_WIDTH, cardContent, type CardContent, type PairPhase } from './cardModel';
 import { PLAYER_DRAG_TYPE } from './sidePlayers';
 import { readView, writeView } from './viewMemory';
 import styles from './BoardsPage.module.css';
@@ -72,6 +72,8 @@ export function BoardCanvas({
   players,
   tags,
   roles,
+  tactic,
+  phase,
   lastGameDate,
   layoutSaved,
   storage,
@@ -81,6 +83,10 @@ export function BoardCanvas({
   players: ReadonlyMap<string, Player>;
   tags: readonly TagWithId[];
   roles: readonly Role[] | null;
+  /** The board's tactic; undefined for No tactic. */
+  tactic: Pick<Tactic, 'inRoles' | 'outRoles'> | undefined;
+  /** The phase of possession the role pairs show. */
+  phase: PairPhase;
   lastGameDate: string | undefined;
   /** False while the board is still stored for the earlier card sizes: its remembered view belongs to those positions. */
   layoutSaved: boolean;
@@ -113,9 +119,9 @@ export function BoardCanvas({
 
   const contents = useMemo(() => {
     const map = new Map<string, CardContent>();
-    for (const id of cardIds) map.set(id, cardContent(players.get(id)!, tags, roles, lastGameDate));
+    for (const id of cardIds) map.set(id, cardContent(players.get(id)!, tags, roles, lastGameDate, tactic, phase));
     return map;
-  }, [cardIds, players, tags, roles, lastGameDate]);
+  }, [cardIds, players, tags, roles, lastGameDate, tactic, phase]);
 
   const positionOf = useCallback(
     (key: string, stored: BoardPoint | undefined): BoardPoint | undefined => live?.[key] ?? pending?.[key] ?? stored,

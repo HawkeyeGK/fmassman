@@ -232,8 +232,17 @@ The owner wants to try different approaches here before settling on one. *(Owner
   are those of its role category, found the same way as the position group from Best Pos
   (section 6); positions with no category are ignored and positions with the same category share
   a pair. The pair's roles are the best scoring In and Out role of that category, or a dash where
-  there is none. When a board has a tactic, only the tactic's roles count. *(Owner decision,
+  there is none. When a board has a tactic, only the tactic's roles count: a position with no
+  tactic role in a phase shows a dash for that phase. *(Owner decision, 2026-12-06)*
+- A board can have a tactic, chosen and changed at any time; every card on the board then uses
+  the tactic's roles. A new board has no tactic, and with no tactic every role of the category
+  counts, so a board is fully useful without one (for example to work out tactics on a new save).
+  There is no default tactic. A board whose tactic has been deleted behaves as a board with no
+  tactic. Tactics are shared by every save; the choice belongs to the board. *(Owner decision,
   2026-12-06)*
+- The role pairs on a board's cards can show both phases, only In possession or only Out of
+  possession. This is a view setting remembered in the browser, not part of the board. Cards keep
+  the same size in every mode. *(Owner decision, 2026-12-06)*
 - When a player's status becomes Released or Scouted Cuts, their card is removed from every
   board in the save. If they later return to Roster or Scouted, they go back to the side list
   and are not placed on any board automatically. *(Owner decision, 2026-12-01)*

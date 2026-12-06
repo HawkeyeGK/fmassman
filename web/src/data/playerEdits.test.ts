@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addedTagProblems, chooseColour, chooseGroup, editProblems, setTag } from './playerEdits';
+import { addedTagProblems, chooseColour, chooseFoot, chooseGroup, editProblems, FOOT_LABELS, setTag } from './playerEdits';
 import { testPlayer } from './testing/fixtures';
 
 describe('playerEdits', () => {
@@ -98,5 +98,28 @@ describe('playerEdits', () => {
   it('editProblems_RejectsAColourThatIsNotInThePalette', () => {
     expect(editProblems({ colourCombo: 'GK/CF' })).toEqual(['colour GK/CF is not one of the position colours']);
     expect(editProblems({ colourCombo: 7 as never })).toEqual(['colour 7 is not one of the position colours']);
+  });
+
+  it('chooseFoot_SetsOrClearsEachFoot', () => {
+    expect(chooseFoot('left', 4)).toEqual({ leftFoot: 4 });
+    expect(chooseFoot('right', 1)).toEqual({ rightFoot: 1 });
+    expect(chooseFoot('left', null)).toEqual({ leftFoot: null });
+  });
+
+  it('footLabels_NameTheSixLevels_VeryWeakFirst', () => {
+    expect(FOOT_LABELS).toEqual(['Very Weak', 'Weak', 'Reasonable', 'Fairly Strong', 'Strong', 'Very Strong']);
+  });
+
+  it('editProblems_AcceptsFootLevelsOneToSixOrNull', () => {
+    for (const level of [1, 2, 3, 4, 5, 6]) expect(editProblems({ leftFoot: level, rightFoot: level })).toEqual([]);
+    expect(editProblems({ leftFoot: null })).toEqual([]);
+    expect(editProblems({ rightFoot: null })).toEqual([]);
+  });
+
+  it('editProblems_RejectsAFootLevelOutsideOneToSix', () => {
+    expect(editProblems({ leftFoot: 0 })).toEqual(['leftFoot 0 is not a level from 1 to 6']);
+    expect(editProblems({ rightFoot: 7 })).toEqual(['rightFoot 7 is not a level from 1 to 6']);
+    expect(editProblems({ leftFoot: 2.5 })).toEqual(['leftFoot 2.5 is not a level from 1 to 6']);
+    expect(editProblems({ rightFoot: '3' as never })).toEqual(['rightFoot 3 is not a level from 1 to 6']);
   });
 });

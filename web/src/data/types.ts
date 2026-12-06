@@ -37,6 +37,8 @@ export interface Player {
   positionGroup: string | null; // null for a Best Pos not in BUSINESS-RULES section 6
   positionGroupSetByOwner: boolean;
   colourCombo?: string | null; // the owner's colour override, one of the 17 combo codes; absent or null means automatic
+  leftFoot?: number | null; // the owner's rating of the left foot, 1 (Very Weak) to 6 (Very Strong); absent or null means not set
+  rightFoot?: number | null; // as leftFoot, for the right foot
   updatedAt: Timestamp;
 
   gameDate: string; // ISO

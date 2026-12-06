@@ -5,7 +5,7 @@ import { COMBO_COLOURS, comboTitle, playerComboCode } from '../../calc/positionC
 import { PositionGroupSelect } from '../../components/PositionGroupSelect';
 import { tagColor } from '../../components/tagColor';
 import { TagDot } from '../../components/TagDot';
-import { chooseColour, chooseGroup, setTag, type PlayerEdit } from '../../data/playerEdits';
+import { chooseColour, chooseFoot, chooseGroup, FOOT_LABELS, setTag, type PlayerEdit } from '../../data/playerEdits';
 import { useAppStore } from '../../data/StoreProvider';
 import { PLAYER_STATUSES, type Player, type PlayerStatus, type TagWithId } from '../../data/types';
 import { tagsShown } from './playerModel';
@@ -37,6 +37,30 @@ function DeleteDialog({ open, name, onClose, onDelete }: { open: boolean; name: 
         </button>
       </form>
     </dialog>
+  );
+}
+
+function FootSelect({ label, value, disabled, onChoose }: { label: string; value: number | null; disabled: boolean; onChoose: (level: number | null) => void }) {
+  return (
+    <label className={styles.field}>
+      {label}
+      <select
+        value={value ?? ''}
+        disabled={disabled}
+        onChange={(e) => {
+          // Read the choice now: the edit runs later, after React has put the select back.
+          const level = e.target.value === '' ? null : Number(e.target.value);
+          onChoose(level);
+        }}
+      >
+        <option value="">Not set</option>
+        {FOOT_LABELS.map((name, i) => (
+          <option key={name} value={i + 1}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -122,6 +146,8 @@ export function PlayerSettings({ player, tags }: { player: Player; tags: readonl
             ))}
           </select>
         </label>
+        <FootSelect label="Left foot" value={player.leftFoot ?? null} disabled={busy} onChoose={(level) => edit(() => chooseFoot('left', level))} />
+        <FootSelect label="Right foot" value={player.rightFoot ?? null} disabled={busy} onChoose={(level) => edit(() => chooseFoot('right', level))} />
         <span className="muted" aria-live="polite">
           {busy ? 'Saving…' : ''}
         </span>

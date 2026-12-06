@@ -7,7 +7,7 @@ import { PLAYER_STATUSES, type Player, type TagWithId } from './types';
 // (docs/BUSINESS-RULES.md sections 2, 5 and 6; owner decisions, 2026-12-03). An edit names only
 // the fields it changes, so it never overwrites what an import wrote.
 
-export type PlayerEdit = Partial<Pick<Player, 'status' | 'tagIds' | 'positionGroup' | 'positionGroupSetByOwner' | 'colourCombo'>>;
+export type PlayerEdit = Partial<Pick<Player, 'status' | 'tagIds' | 'positionGroup' | 'positionGroupSetByOwner' | 'colourCombo' | 'leftFoot' | 'rightFoot'>>;
 
 const EDITABLE: ReadonlySet<string> = new Set([
   'status',
@@ -15,6 +15,8 @@ const EDITABLE: ReadonlySet<string> = new Set([
   'positionGroup',
   'positionGroupSetByOwner',
   'colourCombo',
+  'leftFoot',
+  'rightFoot',
 ]);
 
 /** Adds or removes one tag; a tag is never added twice. */
@@ -37,6 +39,14 @@ export function chooseGroup(player: Pick<Player, 'bestPos'>, group: string | nul
 /** Sets the owner's colour override; null means Automatic, from the game's positions. */
 export function chooseColour(code: string | null): PlayerEdit {
   return { colourCombo: code };
+}
+
+/** The game's six foot levels, Very Weak (1) first. A stored level is the position in this list plus one. */
+export const FOOT_LABELS = ['Very Weak', 'Weak', 'Reasonable', 'Fairly Strong', 'Strong', 'Very Strong'] as const;
+
+/** Sets one foot's level, 1 to 6; null means not set. */
+export function chooseFoot(foot: 'left' | 'right', level: number | null): PlayerEdit {
+  return foot === 'left' ? { leftFoot: level } : { rightFoot: level };
 }
 
 function validTagIds(v: unknown): boolean {
@@ -88,6 +98,13 @@ export function editProblems(edit: PlayerEdit): string[] {
   }
   if ('colourCombo' in edit && edit.colourCombo !== null && !(typeof edit.colourCombo === 'string' && comboColour(edit.colourCombo) !== null)) {
     problems.push(`colour ${String(edit.colourCombo)} is not one of the position colours`);
+  }
+  for (const key of ['leftFoot', 'rightFoot'] as const) {
+    if (!(key in edit)) continue;
+    const level = edit[key];
+    if (level !== null && !(typeof level === 'number' && Number.isInteger(level) && level >= 1 && level <= FOOT_LABELS.length)) {
+      problems.push(`${key} ${String(level)} is not a level from 1 to 6`);
+    }
   }
   return problems;
 }

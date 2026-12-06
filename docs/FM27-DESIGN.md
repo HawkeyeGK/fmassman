@@ -77,6 +77,8 @@ interface Player {
   positionGroup: string | null;   // section 6; null for a Best Pos not in the list
   positionGroupSetByOwner: boolean;
   colourCombo?: string | null;   // the owner's position colour override: one of the 17 combo codes (docs/UI-DESIGN.md); absent or null means automatic. An import leaves it as stored.
+  leftFoot?: number | null;      // the owner's rating of the left foot: 1 Very Weak, 2 Weak, 3 Reasonable, 4 Fairly Strong, 5 Strong, 6 Very Strong (the game's scale); absent or null means not set. Not in the squad or shortlist export, so an import leaves it as stored.
+  rightFoot?: number | null;     // as leftFoot, for the right foot
   updatedAt: Timestamp;
 
   // Current profile, replaced on every import. A blank cell keeps the field's earlier value.

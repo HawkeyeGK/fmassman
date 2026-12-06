@@ -83,6 +83,22 @@ describe('players', () => {
     expect(stored.colourCombo).toBe('OB/W');
   });
 
+  it('updatePlayer_StoresAndClearsTheFootLevels', async () => {
+    await writePlayer(saveId, testPlayer('101'));
+    const set = await updatePlayer(saveId, '101', { leftFoot: 2 });
+    expect(set.leftFoot).toBe(2);
+    expect(set.rightFoot).toBeUndefined();
+    expect((await updatePlayer(saveId, '101', { rightFoot: 6 })).rightFoot).toBe(6);
+    const cleared = await updatePlayer(saveId, '101', { leftFoot: null });
+    expect(cleared.leftFoot).toBeNull();
+    expect(cleared.rightFoot).toBe(6);
+  });
+
+  it('updatePlayer_Throws_WhenFootLevelInvalid', async () => {
+    await writePlayer(saveId, testPlayer('101'));
+    await expect(updatePlayer(saveId, '101', { leftFoot: 7 })).rejects.toThrow();
+  });
+
   it('updatePlayer_Throws_WhenEditInvalid', async () => {
     await writePlayer(saveId, testPlayer('101'));
     await expect(updatePlayer(saveId, '101', { status: 'loaned' as never })).rejects.toThrow(

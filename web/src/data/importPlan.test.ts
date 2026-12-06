@@ -203,6 +203,18 @@ describe('importPlan', () => {
     expect(row.write).toMatchObject({ colourCombo: 'W' });
   });
 
+  it('planImport_KeepsTheFootLevels_WhenAPlayerIsUpdated', () => {
+    const before = existing(stored('1', { leftFoot: 2, rightFoot: 6 }));
+    const row = planImport(input({ players: [imported('1', { age: 20 })], existing: before })).rows[0]!;
+    expect(row.write).toMatchObject({ leftFoot: 2, rightFoot: 6 });
+  });
+
+  it('planImport_KeepsTheFootLevels_WhenAPlayerIsOlder', () => {
+    const before = existing(stored('1', { gameDate: '2026-09-01', leftFoot: 3, rightFoot: 5 }));
+    const row = planImport(input({ players: [imported('1')], existing: before, tagIds: ['t'] })).rows[0]!;
+    expect(row.write).toMatchObject({ leftFoot: 3, rightFoot: 5 });
+  });
+
   it('planImport_KeepsAGroupTheOwnerSet', () => {
     const before = existing(stored('1', { positionGroup: 'Striker', positionGroupSetByOwner: true }));
     const row = planImport(input({ players: [imported('1', { age: 20 })], existing: before })).rows[0]!;

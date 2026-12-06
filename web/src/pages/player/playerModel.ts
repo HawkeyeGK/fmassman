@@ -1,4 +1,5 @@
 import { GOALKEEPING, MENTAL, PHYSICAL, SET_PIECES, TECHNICAL, attrLabel, type Attr, type AttrKey } from '../../calc/attrs';
+import { categoryRank } from '../../calc/categories';
 import { heatScale, type HeatScale } from '../../calc/heatmap';
 import { roleFits, type Phase } from '../../calc/roleFit';
 import type { Score } from '../../calc/score';
@@ -6,7 +7,7 @@ import { toCalcRoles } from '../../data/roleConfig';
 import type { Player, StoredRole, TagWithId } from '../../data/types';
 
 // What Player Details shows besides the Roster's profile row: the attributes in the game's
-// layout, the role list and its colours (docs/FM27-DESIGN.md sections 1 and 7.1; owner
+// layout, the role grid and its colours (docs/FM27-DESIGN.md sections 1 and 7.1; owner
 // decisions, 2026-12-03).
 
 export interface AttrSection {
@@ -76,7 +77,7 @@ export function heightText(inches: number | undefined): string {
   return `${Math.floor(inches / 12)}'${inches % 12}"`;
 }
 
-export interface RoleListRow {
+export interface RoleCell {
   id: string;
   name: string;
   category: string;
@@ -84,31 +85,54 @@ export interface RoleListRow {
   preferred: boolean;
 }
 
+export interface RoleColumn {
+  category: string;
+  cells: RoleCell[];
+}
+
 /**
- * The player's score for every role of the phase that applies to them, best score first and by
- * name among equal scores. Goalkeepers get only the Goalkeeper roles, and outfield players every
- * other role (BUSINESS-RULES section 3). Scores with ranges or unknowns sort by the calculated
- * score, as everywhere else (UI-DESIGN, Uncertainty, heatmaps).
+ * The player's score for every role of the phase that applies to them. Goalkeepers get only the
+ * Goalkeeper roles, and outfield players every other role (BUSINESS-RULES section 3).
  */
-export function roleList(
+export function roleCells(
   player: Player,
   roles: readonly StoredRole[],
   phase: Phase,
   preferredIds: ReadonlySet<string>,
-): RoleListRow[] {
-  return roleFits(player.attrs, player.isGoalkeeper, toCalcRoles(roles), phase)
-    .map((fit) => ({
-      id: fit.roleId,
-      name: fit.roleName,
-      category: fit.category,
-      score: fit.score,
-      preferred: preferredIds.has(fit.roleId),
-    }))
-    .sort((a, b) => b.score.value - a.score.value || a.name.localeCompare(b.name));
+): RoleCell[] {
+  return roleFits(player.attrs, player.isGoalkeeper, toCalcRoles(roles), phase).map((fit) => ({
+    id: fit.roleId,
+    name: fit.roleName,
+    category: fit.category,
+    score: fit.score,
+    preferred: preferredIds.has(fit.roleId),
+  }));
 }
 
 /**
- * The colour scale for the role list: every score in the phase of the Roster players of the viewed
+ * The roles grouped by category, one column per category in category order, each column best
+ * score first and by name among equal scores. Scores with ranges or unknowns order by the
+ * calculated score, as everywhere else (UI-DESIGN, Uncertainty, heatmaps).
+ */
+export function roleColumns(cells: readonly RoleCell[]): RoleColumn[] {
+  const byCategory = new Map<string, RoleCell[]>();
+  for (const cell of cells) byCategory.set(cell.category, [...(byCategory.get(cell.category) ?? []), cell]);
+  return [...byCategory]
+    .sort(([a], [b]) => categoryRank(a) - categoryRank(b) || a.localeCompare(b))
+    .map(([category, group]) => ({
+      category,
+      cells: group.sort((a, b) => b.score.value - a.score.value || a.name.localeCompare(b.name)),
+    }));
+}
+
+/** The columns turned into rows, so row one holds the best role of every category; a missing cell is null. */
+export function roleGridRows(columns: readonly RoleColumn[]): (RoleCell | null)[][] {
+  const depth = Math.max(0, ...columns.map((c) => c.cells.length));
+  return Array.from({ length: depth }, (_, i) => columns.map((c) => c.cells[i] ?? null));
+}
+
+/**
+ * The colour scale for the role grid: every score in the phase of the Roster players of the viewed
  * player's kind (outfield or goalkeeper), so a shortlisted player is coloured against the squad
  * (owner decision, 2026-12-03). With no such Roster player, the viewed player's own scores set it.
  */

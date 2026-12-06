@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { categoryRank } from '../../calc/categories';
 import { attrsOf } from '../../calc/testAttrs';
 import { heatScale } from '../../calc/heatmap';
 import { roleFits } from '../../calc/roleFit';
 import { baselineRoles, toCalcRoles } from '../../data/roleConfig';
 import { testPlayer } from '../../data/testing/fixtures';
 import type { Player, PlayerInput, StoredRole } from '../../data/types';
-import { appliedTags, attrDisplay, attrSections, colourScale, filterTags, heightText, roleList, showTagSearch, tagsShown } from './playerModel';
+import { appliedTags, attrDisplay, attrSections, colourScale, filterTags, heightText, roleCells, roleColumns, roleGridRows, showTagSearch, type RoleCell, tagsShown } from './playerModel';
 
 function player(id: string, overrides: Partial<PlayerInput> = {}): Player {
   return { ...testPlayer(id, overrides), updatedAt: { toMillis: () => 0 } as Player['updatedAt'] };
@@ -93,42 +94,81 @@ describe('playerModel', () => {
     expect(heightText(undefined)).toBe('');
   });
 
-  it('roleList_ListsEveryOutfieldRole_WithoutGoalkeeperRoles', () => {
-    const list = roleList(player('1'), roles, 'InPossession', new Set());
+  it('roleCells_ListsEveryOutfieldRole_WithoutGoalkeeperRoles', () => {
+    const cells = roleCells(player('1'), roles, 'InPossession', new Set());
     const expected = roleFits(player('1').attrs, false, toCalcRoles(roles), 'InPossession');
-    expect(list).toHaveLength(expected.length);
-    expect(list.some((r) => r.category === 'Goalkeeper')).toBe(false);
-    expect(new Set(list.map((r) => r.category)).size).toBe(9);
+    expect(cells).toHaveLength(expected.length);
+    expect(cells.some((r) => r.category === 'Goalkeeper')).toBe(false);
+    expect(new Set(cells.map((r) => r.category)).size).toBe(9);
   });
 
-  it('roleList_ShowsOnlyGoalkeeperRoles_ForGoalkeepers', () => {
-    const list = roleList(goalkeeper('1'), roles, 'OutPossession', new Set());
-    expect(list.map((r) => r.category)).toEqual(['Goalkeeper', 'Goalkeeper', 'Goalkeeper']);
+  it('roleCells_ShowsOnlyGoalkeeperRoles_ForGoalkeepers', () => {
+    const cells = roleCells(goalkeeper('1'), roles, 'OutPossession', new Set());
+    expect(cells.map((r) => r.category)).toEqual(['Goalkeeper', 'Goalkeeper', 'Goalkeeper']);
   });
 
-  it('roleList_ScoresEachRoleAndMarksPreferred', () => {
+  it('roleCells_ScoresEachRoleAndMarksPreferred', () => {
     const p = player('1', { attrs: attrsOf(14, { Pace: 18 }) });
-    const list = roleList(p, roles, 'InPossession', new Set(['inpossession-center-back-ball-playing-center-back']));
+    const cells = roleCells(p, roles, 'InPossession', new Set(['inpossession-center-back-ball-playing-center-back']));
     for (const fit of roleFits(p.attrs, false, toCalcRoles(roles), 'InPossession')) {
-      expect(list.find((r) => r.id === fit.roleId)?.score).toEqual(fit.score);
+      expect(cells.find((r) => r.id === fit.roleId)?.score).toEqual(fit.score);
     }
-    expect(list.filter((r) => r.preferred).map((r) => r.id)).toEqual(['inpossession-center-back-ball-playing-center-back']);
+    expect(cells.filter((r) => r.preferred).map((r) => r.id)).toEqual(['inpossession-center-back-ball-playing-center-back']);
   });
 
-  it('roleList_StartsWithBestScoreFirst_AndBreaksTiesByName', () => {
-    const list = roleList(player('1', { attrs: attrsOf(14, { Pace: 18 }) }), roles, 'InPossession', new Set());
-    for (let i = 1; i < list.length; i++) {
-      const [a, b] = [list[i - 1]!, list[i]!];
-      expect(a.score.value).toBeGreaterThanOrEqual(b.score.value);
-      if (a.score.value === b.score.value) expect(a.name.localeCompare(b.name)).toBeLessThanOrEqual(0);
+  it('roleColumns_PutsCategoriesInCategoryOrder', () => {
+    const columns = roleColumns(roleCells(player('1'), roles, 'InPossession', new Set()));
+    const ranks = columns.map((c) => categoryRank(c.category));
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    expect(columns[0]!.category).toBe('Center Back');
+    expect(columns).toHaveLength(9);
+  });
+
+  it('roleColumns_OrdersEachColumnBestScoreFirst', () => {
+    const columns = roleColumns(roleCells(player('1', { attrs: attrsOf(14, { Pace: 18 }) }), roles, 'InPossession', new Set()));
+    for (const column of columns) {
+      for (let i = 1; i < column.cells.length; i++) {
+        expect(column.cells[i - 1]!.score.value).toBeGreaterThanOrEqual(column.cells[i]!.score.value);
+      }
     }
   });
 
-  it('roleList_SortsByTheCalculatedScore_WhenAttributesAreUnknown', () => {
+  it('roleColumns_BreaksTiesByName', () => {
+    const cell = (name: string): RoleCell => ({ id: name, name, category: 'Striker', score: { value: 50, low: 50, high: 50, confidence: 1 }, preferred: false });
+    const [column] = roleColumns([cell('Poacher'), cell('Advanced Forward'), cell('Target Man')]);
+    expect(column!.cells.map((c) => c.name)).toEqual(['Advanced Forward', 'Poacher', 'Target Man']);
+  });
+
+  it('roleColumns_OrdersByTheCalculatedScore_WhenAttributesAreUnknown', () => {
     const unknown = { lo: 1, hi: 20 } as const;
-    const list = roleList(player('1', { attrs: attrsOf(unknown) }), roles, 'InPossession', new Set());
-    expect(list.some((r) => r.score.high > r.score.low)).toBe(true);
-    for (let i = 1; i < list.length; i++) expect(list[i - 1]!.score.value).toBeGreaterThanOrEqual(list[i]!.score.value);
+    const columns = roleColumns(roleCells(player('1', { attrs: attrsOf(unknown) }), roles, 'InPossession', new Set()));
+    expect(columns.some((c) => c.cells.some((r) => r.score.high > r.score.low))).toBe(true);
+    for (const column of columns) {
+      for (let i = 1; i < column.cells.length; i++) {
+        expect(column.cells[i - 1]!.score.value).toBeGreaterThanOrEqual(column.cells[i]!.score.value);
+      }
+    }
+  });
+
+  it('roleColumns_HasOneColumn_ForGoalkeepers', () => {
+    const columns = roleColumns(roleCells(goalkeeper('1'), roles, 'InPossession', new Set()));
+    expect(columns.map((c) => c.category)).toEqual(['Goalkeeper']);
+  });
+
+  it('roleGridRows_StartsWithTheBestRoleOfEveryCategory', () => {
+    const columns = roleColumns(roleCells(player('1', { attrs: attrsOf(14, { Pace: 18 }) }), roles, 'InPossession', new Set()));
+    const rows = roleGridRows(columns);
+    expect(rows[0]!.map((c) => c?.id)).toEqual(columns.map((c) => c.cells[0]!.id));
+  });
+
+  it('roleGridRows_LeavesNullForAMissingCell_WhenAColumnIsShorter', () => {
+    const cell = (id: string, category: string, value: number): RoleCell => ({ id, name: id, category, score: { value, low: value, high: value, confidence: 1 }, preferred: false });
+    const columns = roleColumns([cell('a', 'Center Back', 60), cell('b', 'Center Back', 50), cell('c', 'Striker', 70)]);
+    expect(roleGridRows(columns).map((r) => r.map((c) => c?.id ?? null))).toEqual([['a', 'c'], ['b', null]]);
+  });
+
+  it('roleGridRows_IsEmpty_WhenThereAreNoColumns', () => {
+    expect(roleGridRows([])).toEqual([]);
   });
 
   it('colourScale_UsesRosterPlayersOfTheSameKind', () => {

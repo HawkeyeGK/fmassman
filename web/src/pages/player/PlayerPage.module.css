@@ -320,6 +320,50 @@
   font-size: 0.85rem;
 }
 
+/* The role grid: a column per category, equal cells with no gaps, scrolling sideways in a narrow window. */
+.gridScroll {
+  overflow-x: auto;
+}
+
+.grid {
+  width: 100%;
+  min-width: 62rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.grid th {
+  padding: 0.2rem 0.3rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.grid td {
+  height: 2.9rem;
+  padding: 0.15rem 0.25rem;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.grid td.empty {
+  color: var(--muted);
+}
+
+.cellScore {
+  display: block;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cellName {
+  display: block;
+  font-size: 0.72rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
 .dialog {
   max-width: 28rem;
   border: 1px solid var(--border);

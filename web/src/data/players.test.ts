@@ -72,6 +72,17 @@ describe('players', () => {
     expect(stored.updatedAt.toMillis()).toBeGreaterThanOrEqual(before.updatedAt.toMillis());
   });
 
+  it('updatePlayer_StoresAndClearsTheColourOverride', async () => {
+    await writePlayer(saveId, testPlayer('101'));
+    expect((await updatePlayer(saveId, '101', { colourCombo: 'CF/AM' })).colourCombo).toBe('CF/AM');
+    expect((await updatePlayer(saveId, '101', { colourCombo: null })).colourCombo).toBeNull();
+  });
+
+  it('writePlayer_KeepsTheColourOverride', async () => {
+    const stored = await writePlayer(saveId, testPlayer('101', { colourCombo: 'OB/W' }));
+    expect(stored.colourCombo).toBe('OB/W');
+  });
+
   it('updatePlayer_Throws_WhenEditInvalid', async () => {
     await writePlayer(saveId, testPlayer('101'));
     await expect(updatePlayer(saveId, '101', { status: 'loaned' as never })).rejects.toThrow(

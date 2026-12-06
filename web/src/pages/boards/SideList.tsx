@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { offeredTagIds } from '../../components/filterMemory';
 import { offeredTags, STATUS_LABELS } from '../../components/playerFilter';
-import { groupCode } from '../../components/playerNames';
-import nameStyles from '../../components/PlayerName.module.css';
+import { PositionPill } from '../../components/PlayerName';
 import type { Player, PlayerStatus, TagWithId } from '../../data/types';
 import { PLAYER_DRAG_TYPE, SIDE_STATUSES, sidePlayers } from './sidePlayers';
 import { readSideTags, writeSideTags } from './sideTagMemory';
@@ -94,7 +93,6 @@ export function SideList({
       ) : (
         <ul className={styles.sideItems}>
           {list.map((p) => {
-            const code = groupCode(p.positionGroup);
             return (
               <li
                 key={p.uniqueId}
@@ -105,9 +103,8 @@ export function SideList({
                   e.dataTransfer.effectAllowed = 'copy';
                 }}
               >
-                <span className={`${styles.dot} ${code ? (nameStyles[`group${code}`] ?? '') : ''}`} />
                 <span className={`${styles.sideName} ${p.status === 'scouted' ? styles.scouted : ''}`}>{p.name}</span>
-                <span className="muted">{code ?? ''}</span>
+                <PositionPill player={p} />
               </li>
             );
           })}

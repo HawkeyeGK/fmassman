@@ -36,6 +36,7 @@ export interface Player {
   bestPos: string;
   positionGroup: string | null; // null for a Best Pos not in BUSINESS-RULES section 6
   positionGroupSetByOwner: boolean;
+  colourCombo?: string | null; // the owner's colour override, one of the 17 combo codes; absent or null means automatic
   updatedAt: Timestamp;
 
   gameDate: string; // ISO

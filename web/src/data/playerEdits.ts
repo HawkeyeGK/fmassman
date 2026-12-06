@@ -1,4 +1,5 @@
 import { CATEGORY_ORDER } from '../calc/categories';
+import { comboColour } from '../calc/positionColours';
 import { positionGroupOf } from '../import/fields';
 import { PLAYER_STATUSES, type Player, type TagWithId } from './types';
 
@@ -6,9 +7,15 @@ import { PLAYER_STATUSES, type Player, type TagWithId } from './types';
 // (docs/BUSINESS-RULES.md sections 2, 5 and 6; owner decisions, 2026-12-03). An edit names only
 // the fields it changes, so it never overwrites what an import wrote.
 
-export type PlayerEdit = Partial<Pick<Player, 'status' | 'tagIds' | 'positionGroup' | 'positionGroupSetByOwner'>>;
+export type PlayerEdit = Partial<Pick<Player, 'status' | 'tagIds' | 'positionGroup' | 'positionGroupSetByOwner' | 'colourCombo'>>;
 
-const EDITABLE: ReadonlySet<string> = new Set(['status', 'tagIds', 'positionGroup', 'positionGroupSetByOwner']);
+const EDITABLE: ReadonlySet<string> = new Set([
+  'status',
+  'tagIds',
+  'positionGroup',
+  'positionGroupSetByOwner',
+  'colourCombo',
+]);
 
 /** Adds or removes one tag; a tag is never added twice. */
 export function setTag(player: Pick<Player, 'tagIds'>, tagId: string, on: boolean): PlayerEdit {
@@ -25,6 +32,11 @@ export function chooseGroup(player: Pick<Player, 'bestPos'>, group: string | nul
   return group === null
     ? { positionGroup: positionGroupOf(player.bestPos), positionGroupSetByOwner: false }
     : { positionGroup: group, positionGroupSetByOwner: true };
+}
+
+/** Sets the owner's colour override; null means Automatic, from the game's positions. */
+export function chooseColour(code: string | null): PlayerEdit {
+  return { colourCombo: code };
 }
 
 function validTagIds(v: unknown): boolean {
@@ -73,6 +85,9 @@ export function editProblems(edit: PlayerEdit): string[] {
       problems.push(`position group ${String(group)} is not one of the ten groups`);
     }
     if (typeof edit.positionGroupSetByOwner !== 'boolean') problems.push('positionGroupSetByOwner must be true or false');
+  }
+  if ('colourCombo' in edit && edit.colourCombo !== null && !(typeof edit.colourCombo === 'string' && comboColour(edit.colourCombo) !== null)) {
+    problems.push(`colour ${String(edit.colourCombo)} is not one of the position colours`);
   }
   return problems;
 }

@@ -135,14 +135,6 @@
   background: var(--surface);
 }
 
-.dot {
-  flex: none;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 0.2rem;
-  background: var(--border);
-}
-
 .sideName {
   flex: 1;
   overflow: hidden;
@@ -195,9 +187,56 @@
   box-shadow: 0 0 0 2px var(--accent);
 }
 
+/* Keeps the card's height; the position colour now fills the whole tile. */
 .strip {
   height: 6px;
-  background: var(--border);
+}
+
+/* A tile filled with the player's position colour: text and the pieces on it follow its colour. */
+.tile .line {
+  color: inherit;
+}
+
+.tile .lineLabel,
+.tile .pm {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.tile .lineValue {
+  color: inherit;
+}
+
+.tile .warn {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.tile .loan {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* Scouted: the name's blue is lost on a coloured tile, so mark it another way. */
+.scoutedTile {
+  border-style: dashed;
+  border-color: currentColor;
+}
+
+.scoutedTile.selected {
+  border-color: var(--accent);
+}
+
+/* In the card's top spacer, so it takes no room from the name row. */
+.scoutedLabel {
+  position: absolute;
+  top: 1px;
+  right: 8px;
+  font-size: 0.55rem;
+  font-weight: 700;
+  line-height: 10px;
+  opacity: 0.85;
 }
 
 .cardBody {

@@ -1,14 +1,14 @@
 import { memo } from 'react';
 import { PlayerName } from '../../components/PlayerName';
-import nameStyles from '../../components/PlayerName.module.css';
-import { groupCode } from '../../components/playerNames';
+import { positionBadge } from '../../components/positionBadge';
 import type { CardView, Player } from '../../data/types';
 import { CARD_WIDTH, cardHeight, type CardContent } from './cardModel';
 import styles from './BoardsPage.module.css';
 
-// One player card on a board: the position group colour strip, the name in the status colour with
-// the group badge, the board's view, and the chips (FM27-DESIGN sections 7.1 and 12). The strip
-// uses the badge colours from PlayerName, so a group has one colour everywhere.
+// One player card on a board: the tile filled with the player's position colour, the name with the
+// position pill, the board's view, and the chips (FM27-DESIGN sections 7.1 and 12). The colour is
+// the one the pills use. A Scouted player has a dashed border and a "Scouted" label, since the
+// name's info colour would vanish on a coloured tile.
 
 export const BoardCard = memo(function BoardCard({
   player,
@@ -27,18 +27,26 @@ export const BoardCard = memo(function BoardCard({
   selected: boolean;
   itemKey: string;
 }) {
-  const code = groupCode(player.positionGroup);
+  const badge = positionBadge(player);
+  const scouted = player.status === 'scouted';
   return (
     <div
-      className={`${styles.card} ${selected ? styles.selected : ''}`}
-      style={{ left: x, top: y, width: CARD_WIDTH, height: cardHeight(view) }}
+      className={`${styles.card} ${badge ? styles.tile : ''} ${scouted ? styles.scoutedTile : ''} ${selected ? styles.selected : ''}`}
+      style={{
+        left: x,
+        top: y,
+        width: CARD_WIDTH,
+        height: cardHeight(view),
+        ...(badge ? { background: badge.background, color: badge.color } : {}),
+      }}
       data-key={itemKey}
       aria-selected={selected}
     >
-      <div className={`${styles.strip} ${code ? (nameStyles[`group${code}`] ?? '') : ''}`} />
+      <div className={styles.strip} />
       <div className={styles.cardBody}>
         <div className={styles.cardTop}>
-          <PlayerName player={player} link={false} />
+          <PlayerName player={player} link={false} onTile={badge !== null} />
+          {scouted && <span className={styles.scoutedLabel}>Scouted</span>}
         </div>
         {content.lines.map((l, i) => (
           <div key={i} className={styles.line} title={l.title}>

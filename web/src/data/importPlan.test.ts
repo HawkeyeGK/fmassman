@@ -191,6 +191,18 @@ describe('importPlan', () => {
     expect(row.rows[1]?.write?.tagIds).toEqual(['b', 'a']);
   });
 
+  it('planImport_KeepsTheColourOverride_WhenAPlayerIsUpdated', () => {
+    const before = existing(stored('1', { colourCombo: 'CB/DM' }));
+    const row = planImport(input({ players: [imported('1', { age: 20 })], existing: before })).rows[0]!;
+    expect(row.write).toMatchObject({ colourCombo: 'CB/DM' });
+  });
+
+  it('planImport_KeepsTheColourOverride_WhenAPlayerIsOlder', () => {
+    const before = existing(stored('1', { gameDate: '2026-09-01', colourCombo: 'W' }));
+    const row = planImport(input({ players: [imported('1')], existing: before, tagIds: ['t'] })).rows[0]!;
+    expect(row.write).toMatchObject({ colourCombo: 'W' });
+  });
+
   it('planImport_KeepsAGroupTheOwnerSet', () => {
     const before = existing(stored('1', { positionGroup: 'Striker', positionGroupSetByOwner: true }));
     const row = planImport(input({ players: [imported('1', { age: 20 })], existing: before })).rows[0]!;

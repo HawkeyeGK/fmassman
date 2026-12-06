@@ -23,36 +23,16 @@ a.name:hover {
   color: var(--danger);
 }
 
-/* Position group badges, one colour family per area of the pitch (FM27-DESIGN section 6). */
+/* The position pill: its colours come from the player's combo (positionBadge.ts). */
 .badge {
   padding: 0 0.4rem;
   border-radius: var(--radius-pill);
   font-size: 0.7rem;
   font-weight: 700;
-  color: #0f172a;
+  white-space: nowrap;
 }
 
-.groupGK {
-  background: #f59e0b;
-}
-
-.groupCB,
-.groupFB,
-.groupWB {
-  background: #60a5fa;
-}
-
-.groupDM,
-.groupCM,
-.groupOM {
-  background: #4ade80;
-}
-
-.groupAM,
-.groupW {
-  background: #c084fc;
-}
-
-.groupST {
-  background: #f87171;
+/* A name on a coloured board tile takes the tile's text colour. */
+.onTile {
+  color: inherit;
 }

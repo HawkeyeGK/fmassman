@@ -76,6 +76,7 @@ interface Player {
   bestPos: string;                // e.g. "AM (R)"
   positionGroup: string | null;   // section 6; null for a Best Pos not in the list
   positionGroupSetByOwner: boolean;
+  colourCombo?: string | null;   // the owner's position colour override: one of the 17 combo codes (docs/UI-DESIGN.md); absent or null means automatic. An import leaves it as stored.
   updatedAt: Timestamp;
 
   // Current profile, replaced on every import. A blank cell keeps the field's earlier value.
@@ -703,7 +704,7 @@ chosen in FM26 because it was the easiest path then, not as a requirement.
   menu as well as the Delete key.
 - Headings: free text placed anywhere on the board, added by double-clicking empty space and
   renamed by double-clicking.
-- Each card shows the position-group colour strip and badge, the name (coloured by status, section
+- Each card is filled with the player's position colour (docs/UI-DESIGN.md) and shows the pill, the name (a Scouted player has a dashed border and a "Scouted" label, section
   7.1), a few fields, and the player's tags. Each board chooses what its cards show: best
   roles with scores ("±" where uncertain), contract and playing time, or registration (age,
   positions). Cards follow section 7.1.

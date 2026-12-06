@@ -779,6 +779,21 @@ describe('store boards', () => {
     expect(await loadBoards(save.id)).toEqual([expected]);
   });
 
+  it('setBoardOptions_SetsThenClearsTheBoardsTactic_InStoreAndFirestore', async () => {
+    const { save, store } = await startWithSave();
+    await store.loadBoards();
+    const id = await store.createBoard('Depth');
+    expect(store.getState().boards![0]).not.toHaveProperty('tacticId');
+
+    await store.setBoardOptions(id, { tacticId: 't1' });
+    expect(store.getState().boards![0]!.tacticId).toBe('t1');
+    expect((await loadBoards(save.id))[0]!.tacticId).toBe('t1');
+
+    await store.setBoardOptions(id, { tacticId: null });
+    expect(store.getState().boards![0]).not.toHaveProperty('tacticId');
+    expect((await loadBoards(save.id))[0]).not.toHaveProperty('tacticId');
+  });
+
   it('moveBoard_ChangesTabOrder', async () => {
     const { save, store } = await startWithSave();
     await store.loadBoards();

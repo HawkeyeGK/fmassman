@@ -3,6 +3,7 @@ import {
   addHeading,
   applyItemsEdit,
   boardProblems,
+  boardTactic,
   isEmptyEdit,
   itemsEditProblems,
   leavesBoards,
@@ -14,6 +15,7 @@ import {
   renameBoard,
   renameHeading,
   sortBoards,
+  withBoardTactic,
   type BoardWithId,
 } from './boardConfig';
 
@@ -144,6 +146,37 @@ describe('boardConfig', () => {
       { id: 'h2', text: 'Back four', x: 200, y: 0 },
     ]);
     expect(() => renameHeading(b, 'h9', 'X')).toThrow('That heading is no longer on the board.');
+  });
+
+  it('newBoard_HasNoTactic', () => {
+    expect(newBoard([], 'Depth')).not.toHaveProperty('tacticId');
+  });
+
+  it('boardTactic_GivesTheStoredTactic_WhenItExists', () => {
+    const tactics = [{ id: 't1', name: 'A' }, { id: 't2', name: 'B' }];
+    expect(boardTactic(board('a', 0, { tacticId: 't2' }), tactics)).toBe(tactics[1]);
+  });
+
+  it('boardTactic_IsUndefined_WhenNoTacticOrTheTacticWasDeletedOrNotLoaded', () => {
+    const tactics = [{ id: 't1', name: 'A' }];
+    expect(boardTactic(board('a', 0), tactics)).toBeUndefined();
+    expect(boardTactic(board('a', 0, { tacticId: 'gone' }), tactics)).toBeUndefined();
+    expect(boardTactic(board('a', 0, { tacticId: 't1' }), null)).toBeUndefined();
+  });
+
+  it('withBoardTactic_SetsAndClearsTheTactic', () => {
+    const b = board('a', 0);
+    expect(withBoardTactic(b, 't1').tacticId).toBe('t1');
+    expect(withBoardTactic(withBoardTactic(b, 't1'), 't2').tacticId).toBe('t2');
+    expect(withBoardTactic(withBoardTactic(b, 't1'), null)).not.toHaveProperty('tacticId');
+  });
+
+  it('boardProblems_RejectsATacticIdThatCannotBeUsed', () => {
+    const { id: _, ...fields } = board('a', 0);
+    expect(boardProblems({ ...fields, tacticId: 't1' })).toEqual([]);
+    for (const tacticId of ['', ' ', 'a/b', 7]) {
+      expect(boardProblems({ ...fields, tacticId })).toEqual(['tactic id cannot be used']);
+    }
   });
 
   it('boardProblems_Empty_WhenValid', () => {

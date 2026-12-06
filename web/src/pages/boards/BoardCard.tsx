@@ -35,10 +35,11 @@ function Foot({ foot, mirrored }: { foot: FootIcon; mirrored: boolean }) {
   );
 }
 
-function Cell({ cell }: { cell: PairCell | null }) {
-  if (!cell) return <div className={`${styles.pairCell} ${styles.pairEmpty}`}>–</div>;
+function Cell({ cell, single }: { cell: PairCell | null; single: boolean }) {
+  const cls = `${styles.pairCell} ${single ? styles.pairSingle : ''}`;
+  if (!cell) return <div className={`${cls} ${styles.pairEmpty}`}>–</div>;
   return (
-    <div className={styles.pairCell} title={cell.title}>
+    <div className={cls} title={cell.title}>
       <span className={styles.roleName}>{cell.roleName}</span>
       <span className={styles.score}>
         {cell.text}
@@ -83,7 +84,7 @@ export const BoardCard = memo(function BoardCard({
         {scouted && <span className={styles.scoutedLabel}>Scouted</span>}
       </div>
       <div className={styles.cardMiddle}>
-        <div className={styles.pairs} title={content.positionsTitle}>
+        <div className={`${styles.pairs} ${content.phase === 'both' ? '' : styles.pairsOne}`} title={content.positionsTitle}>
           <div className={styles.pairHeader}>
             {content.more ? (
               <span className={styles.more} title={content.more.title}>
@@ -92,14 +93,14 @@ export const BoardCard = memo(function BoardCard({
             ) : (
               <span />
             )}
-            <span>In possession</span>
-            <span>Out of possession</span>
+            {content.phase !== 'out' && <span>In possession</span>}
+            {content.phase !== 'in' && <span>Out of possession</span>}
           </div>
           {content.pairs.map((pair) => (
             <div key={pair.category} className={styles.pairRow}>
               <span className={styles.pairCode}>{pair.code}</span>
-              <Cell cell={pair.in} />
-              <Cell cell={pair.out} />
+              {content.phase !== 'out' && <Cell cell={pair.in} single={content.phase !== 'both'} />}
+              {content.phase !== 'in' && <Cell cell={pair.out} single={content.phase !== 'both'} />}
             </div>
           ))}
         </div>

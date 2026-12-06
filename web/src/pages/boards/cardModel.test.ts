@@ -4,7 +4,7 @@ import { attrsOf } from '../../calc/testAttrs';
 import { baselineRoles, toCalcRoles } from '../../data/roleConfig';
 import { testPlayer } from '../../data/testing/fixtures';
 import type { Player, PlayerInput, TagWithId } from '../../data/types';
-import { CARD_HEIGHT, CARD_WIDTH, cardContent, derivedChips, footIcon, positionCategories, rolePairs, splitPairs, tagChips, type RolePair } from './cardModel';
+import { CARD_HEIGHT, CARD_WIDTH, cardContent, derivedChips, footIcon, pairsForPhase, positionCategories, rolePairs, splitPairs, tagChips, type RolePair } from './cardModel';
 
 function player(overrides: Partial<PlayerInput> = {}): Player {
   return { ...testPlayer('1', overrides), updatedAt: { toMillis: () => 0 } as Player['updatedAt'] };
@@ -95,6 +95,54 @@ describe('cardModel', () => {
     expect(pairs[0]!.in).not.toBeNull();
     expect(pairs[0]!.out).toBeNull();
     expect(pairs[1]).toMatchObject({ code: 'DM', in: null, out: null });
+  });
+
+  it('cardContent_ShowsBothPhases_ByDefault', () => {
+    const c = cardContent(defender({ attrs: attrsOf(12) }), [], roles, undefined);
+    expect(c.phase).toBe('both');
+    expect(c.pairs[0]!.in).not.toBeNull();
+    expect(c.pairs[0]!.out).not.toBeNull();
+  });
+
+  it('cardContent_EmptiesTheOtherPhase_WhenOnePhaseIsShown', () => {
+    const p = defender({ attrs: attrsOf(12) });
+    const inOnly = cardContent(p, [], roles, undefined, undefined, 'in');
+    expect(inOnly.phase).toBe('in');
+    expect(inOnly.pairs[0]!.in).not.toBeNull();
+    expect(inOnly.pairs[0]!.out).toBeNull();
+    const outOnly = cardContent(p, [], roles, undefined, undefined, 'out');
+    expect(outOnly.pairs[0]!.in).toBeNull();
+    expect(outOnly.pairs[0]!.out).not.toBeNull();
+  });
+
+  it('cardContent_OnePhaseWithATactic_UsesOnlyThatPhasesTacticRoles', () => {
+    const p = defender({ attrs: attrsOf(12) });
+    const c = cardContent(p, [], roles, undefined, { inRoles: [CB_IN], outRoles: [CB_OUT] }, 'out');
+    expect(c.pairs[0]!.out!.roleName).toBe('Covering Center-Back');
+    expect(c.pairs[0]!.in).toBeNull();
+  });
+
+  it('cardContent_KeepsTheSameChipsAndFacts_InEveryPhase', () => {
+    const p = defender({ attrs: attrsOf(12), age: 24 });
+    const both = cardContent(p, [], roles, undefined);
+    for (const phase of ['in', 'out'] as const) {
+      const one = cardContent(p, [], roles, undefined, undefined, phase);
+      expect({ ...one, phase: 'both', pairs: [] }).toEqual({ ...both, pairs: [] });
+    }
+  });
+
+  it('splitPairs_HoverListsOnlyTheShownPhase', () => {
+    const many = player({ bestPos: 'D (C)', positionList: ['D (C)', 'D (L)', 'DM', 'M (C)', 'AM (C)', 'ST'], attrs: attrsOf(12) });
+    const pairs = rolePairs(many, roles);
+    const inOnly = splitPairs(pairsForPhase(pairs, 'in'), 'in').more!;
+    expect(inOnly.title).toContain('In ');
+    expect(inOnly.title).not.toContain('Out ');
+    expect(splitPairs(pairs).more!.title).toContain('Out ');
+  });
+
+  it('pairsForPhase_ReturnsThePairsUnchanged_ForBoth', () => {
+    const pairs = rolePairs(defender({ attrs: attrsOf(12) }), roles);
+    expect(pairsForPhase(pairs, 'both')).toEqual(pairs);
   });
 
   it('rolePairs_GoalkeeperGetsGoalkeeperRolesOnly', () => {

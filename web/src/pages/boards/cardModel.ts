@@ -38,6 +38,9 @@ export interface RolePair {
   out: PairCell | null;
 }
 
+/** What the role pairs show on a card: both phases, or only In possession or Out of possession. */
+export type PairPhase = 'both' | 'in' | 'out';
+
 export interface CardChip {
   text: string;
   kind: 'derived' | 'tag';
@@ -50,6 +53,8 @@ export interface FootIcon {
 }
 
 export interface CardContent {
+  /** The phases the pairs show. With one phase the other cell of every pair is null and is not drawn. */
+  phase: PairPhase;
   pairs: RolePair[];
   /** Positions beyond the first four: how many, and a hover listing them. */
   more: { count: number; title: string } | null;
@@ -118,16 +123,23 @@ export function rolePairs(player: Player, roles: readonly Role[] | null, tactic?
   }));
 }
 
-function pairTitle(pair: RolePair): string {
+function pairTitle(pair: RolePair, phase: PairPhase): string {
   const part = (label: string, c: PairCell | null) => `${label} ${c ? `${c.roleName} ${c.text}` : '–'}`;
-  return `${pair.code}: ${part('In', pair.in)}, ${part('Out', pair.out)}`;
+  const parts = [...(phase === 'out' ? [] : [part('In', pair.in)]), ...(phase === 'in' ? [] : [part('Out', pair.out)])];
+  return `${pair.code}: ${parts.join(', ')}`;
 }
 
-/** The pairs the card shows and the "+N" for the rest. */
-export function splitPairs(pairs: readonly RolePair[]): { shown: RolePair[]; more: CardContent['more'] } {
+/** The pairs the card shows and the "+N" for the rest; the hover lists only the phase that is shown. */
+export function splitPairs(pairs: readonly RolePair[], phase: PairPhase = 'both'): { shown: RolePair[]; more: CardContent['more'] } {
   const shown = pairs.slice(0, MAX_PAIRS);
   const rest = pairs.slice(MAX_PAIRS);
-  return { shown, more: rest.length === 0 ? null : { count: rest.length, title: rest.map(pairTitle).join('\n') } };
+  return { shown, more: rest.length === 0 ? null : { count: rest.length, title: rest.map((p) => pairTitle(p, phase)).join('\n') } };
+}
+
+/** The pairs with the phase that is not shown emptied, so a one-phase card holds nothing it does not draw. */
+export function pairsForPhase(pairs: readonly RolePair[], phase: PairPhase): RolePair[] {
+  if (phase === 'both') return [...pairs];
+  return pairs.map((p) => ({ ...p, in: phase === 'in' ? p.in : null, out: phase === 'out' ? p.out : null }));
 }
 
 /** The derived chips: No contract, and a contract expiring within a year of the save's latest in-game date. */
@@ -146,7 +158,8 @@ export function tagChips(player: Player, tags: readonly TagWithId[]): CardChip[]
 
 /**
  * The card's content. tactic is the board's tactic when it has one: each pair is then limited to the
- * tactic's roles. Without one, every role of the category counts.
+ * tactic's roles. Without one, every role of the category counts. phase limits the pairs to one
+ * phase of possession; the card keeps its size either way.
  */
 export function cardContent(
   player: Player,
@@ -154,10 +167,12 @@ export function cardContent(
   roles: readonly Role[] | null,
   lastGameDate: string | undefined,
   tactic?: Pick<Tactic, 'inRoles' | 'outRoles'>,
+  phase: PairPhase = 'both',
 ): CardContent {
-  const { shown, more } = splitPairs(rolePairs(player, roles, tactic));
+  const { shown, more } = splitPairs(pairsForPhase(rolePairs(player, roles, tactic), phase), phase);
   const expires = player.contractExpires;
   return {
+    phase,
     pairs: shown,
     more,
     positionsTitle: player.positions,

@@ -190,4 +190,37 @@ describe('boards', () => {
     const save = await createSave('A');
     await expect(deleteBoard(save.id, 'a/b')).rejects.toThrow('That board id cannot be used.');
   });
+
+  it('createBoard_StoresNoTacticId_WhenTheBoardHasNone', async () => {
+    const save = await createSave('A');
+    const created = await createBoard(save.id, fields('A', 0));
+    expect(await stored(save.id, created.id)).not.toHaveProperty('tacticId');
+  });
+
+  it('updateBoard_StoresTheTacticId_ThenRemovesItWhenCleared', async () => {
+    const save = await createSave('A');
+    const created = await createBoard(save.id, fields('A', 0));
+    await updateBoard(save.id, { ...created, tacticId: 't1' }, ['tacticId']);
+    expect((await stored(save.id, created.id))?.tacticId).toBe('t1');
+    expect((await loadBoards(save.id))[0]!.tacticId).toBe('t1');
+
+    await updateBoard(save.id, created, ['tacticId']);
+    expect(await stored(save.id, created.id)).not.toHaveProperty('tacticId');
+  });
+
+  it('updateBoard_WritingSnap_LeavesTheTacticAsStored', async () => {
+    const save = await createSave('A');
+    const created = await createBoard(save.id, fields('A', 0, { tacticId: 't1' }));
+    await updateBoard(save.id, { ...created, snap: false }, ['snap']);
+    const data = await stored(save.id, created.id);
+    expect(data?.tacticId).toBe('t1');
+    expect(data?.snap).toBe(false);
+  });
+
+  it('updateBoard_Throws_WhenTheTacticIdCannotBeUsed', async () => {
+    const save = await createSave('A');
+    const created = await createBoard(save.id, fields('A', 0));
+    await expect(updateBoard(save.id, { ...created, tacticId: 'a/b' }, ['tacticId'])).rejects.toThrow('tactic id cannot be used');
+    await expect(createBoard(save.id, fields('B', 1, { tacticId: ' ' }))).rejects.toThrow('tactic id cannot be used');
+  });
 });

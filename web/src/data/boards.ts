@@ -39,6 +39,7 @@ function stored(board: BoardFields): BoardFields {
   // Firestore refuses undefined, so the two layout fields are written only when the board has them.
   if (board.cardLayout !== undefined) fields.cardLayout = board.cardLayout;
   if (board.cardView !== undefined) fields.cardView = board.cardView;
+  if (board.tacticId !== undefined) fields.tacticId = board.tacticId;
   const problems = boardProblems(fields);
   if (problems.length > 0) throw new Error(`The board was not saved: ${problems.join('; ')}.`);
   return fields;
@@ -68,11 +69,12 @@ export async function createBoard(saveId: string, board: BoardFields): Promise<B
 export async function updateBoard(
   saveId: string,
   board: BoardWithId,
-  fields: readonly ('name' | 'snap')[],
+  fields: readonly ('name' | 'snap' | 'tacticId')[],
 ): Promise<void> {
   const checked = stored(board);
   const patch: Record<string, unknown> = { updatedAt: serverTimestamp() };
-  for (const f of fields) patch[f] = checked[f];
+  // No tactic is stored as no field, so a cleared choice removes it.
+  for (const f of fields) patch[f] = checked[f] ?? deleteField();
   await updateDoc(boardRef(saveId, board.id), patch);
 }
 

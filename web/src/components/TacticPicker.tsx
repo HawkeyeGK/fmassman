@@ -7,6 +7,7 @@ export function TacticPicker({
   onChange,
   className,
   error,
+  disabled,
 }: {
   tactics: readonly Tactic[];
   value: string;
@@ -14,11 +15,12 @@ export function TacticPicker({
   className?: string;
   /** Shown beside the dropdown when the tactics could not be loaded. */
   error?: string | null;
+  disabled?: boolean;
 }) {
   return (
     <label className={className}>
       Tactic
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         <option value="">No tactic</option>
         {tactics.map((t) => (
           <option key={t.id} value={t.id}>

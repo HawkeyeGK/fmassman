@@ -5,7 +5,7 @@ import { roleFits } from '../../calc/roleFit';
 import { baselineRoles, toCalcRoles } from '../../data/roleConfig';
 import { testPlayer } from '../../data/testing/fixtures';
 import type { Player, PlayerInput, StoredRole } from '../../data/types';
-import { attrDisplay, attrSections, colourScale, heightText, roleList, tagsShown } from './playerModel';
+import { appliedTags, attrDisplay, attrSections, colourScale, filterTags, heightText, roleList, showTagSearch, tagsShown } from './playerModel';
 
 function player(id: string, overrides: Partial<PlayerInput> = {}): Player {
   return { ...testPlayer(id, overrides), updatedAt: { toMillis: () => 0 } as Player['updatedAt'] };
@@ -56,6 +56,35 @@ describe('playerModel', () => {
     const shown = tagsShown(tags, player('1', { tagIds: ['old'] }));
     expect(shown.map((t) => t.id)).toEqual(['first', 'old', 'loans']);
     expect(tagsShown(tags, player('2', { tagIds: [] })).map((t) => t.id)).toEqual(['first', 'loans']);
+  });
+
+  it('appliedTags_ListsTheTagsThePlayerHas_InDisplayOrder_ArchivedIncluded', () => {
+    const tag = (id: string, isArchived: boolean, order: number) => ({ id, name: id, isDefault: false, isArchived, order });
+    const tags = [tag('first', false, 0), tag('old', true, 1), tag('gone', true, 2), tag('loans', false, 3)];
+    const have = appliedTags(tags, player('1', { tagIds: ['loans', 'old', 'gone', 'unknown'] }));
+    expect(have.map((t) => t.id)).toEqual(['old', 'gone', 'loans']);
+    expect(appliedTags(tags, player('2', { tagIds: [] }))).toEqual([]);
+  });
+
+  it('filterTags_MatchesAnyPartOfTheName_IgnoringCaseAndSurroundingSpaces', () => {
+    const tag = (id: string, name: string) => ({ id, name, isDefault: false, isArchived: false, order: 0 });
+    const tags = [tag('a', 'Loan Target'), tag('b', 'Youth'), tag('c', 'Sell')];
+    expect(filterTags(tags, '  LOAN ').map((t) => t.id)).toEqual(['a']);
+    expect(filterTags(tags, 'l').map((t) => t.id)).toEqual(['a', 'c']);
+    expect(filterTags(tags, 'zzz')).toEqual([]);
+  });
+
+  it('filterTags_ReturnsEveryTag_WhenTheQueryIsBlank', () => {
+    const tag = (id: string) => ({ id, name: id, isDefault: false, isArchived: false, order: 0 });
+    const tags = [tag('a'), tag('b')];
+    expect(filterTags(tags, '')).toEqual(tags);
+    expect(filterTags(tags, '   ')).toEqual(tags);
+  });
+
+  it('showTagSearch_IsTrueOnlyForMoreThanEightTags', () => {
+    expect(showTagSearch(8)).toBe(false);
+    expect(showTagSearch(9)).toBe(true);
+    expect(showTagSearch(0)).toBe(false);
   });
 
   it('heightText_UsesFeetAndInches', () => {

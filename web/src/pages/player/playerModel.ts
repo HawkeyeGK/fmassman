@@ -44,12 +44,30 @@ export function attrDisplay(attr: Attr): AttrDisplay {
 }
 
 /**
- * The tags offered in the settings panel, in display order: every unarchived tag, plus any
+ * The tags offered in the tag popover, in display order: every unarchived tag, plus any
  * archived tag the player still has, so it can be removed (BUSINESS-RULES section 5; owner
  * decision, 2026-12-03).
  */
 export function tagsShown(tags: readonly TagWithId[], player: Pick<Player, 'tagIds'>): TagWithId[] {
   return tags.filter((t) => !t.isArchived || player.tagIds.includes(t.id));
+}
+
+/** The tags the player has, in display order; an archived one is included, a tag id with no tag is not. */
+export function appliedTags(tags: readonly TagWithId[], player: Pick<Player, 'tagIds'>): TagWithId[] {
+  return tags.filter((t) => player.tagIds.includes(t.id));
+}
+
+/** The tags whose name contains the query, ignoring case and surrounding spaces; all of them for a blank query. */
+export function filterTags(tags: readonly TagWithId[], query: string): TagWithId[] {
+  const q = query.trim().toLowerCase();
+  return q === '' ? [...tags] : tags.filter((t) => t.name.toLowerCase().includes(q));
+}
+
+/** The tag popover has a search box when the list is long (owner decision, 2026-12-06). */
+export const TAG_SEARCH_AFTER = 8;
+
+export function showTagSearch(tagCount: number): boolean {
+  return tagCount > TAG_SEARCH_AFTER;
 }
 
 /** Height in feet and inches, as the game shows it: 76 is 6'4". */

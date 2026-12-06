@@ -143,7 +143,7 @@
   font-weight: 700;
 }
 
-.gridHead {
+.rolesHead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -151,7 +151,7 @@
   margin: 1.25rem 0 0.5rem;
 }
 
-.gridHead h2 {
+.rolesHead h2 {
   margin: 0;
 }
 
@@ -160,44 +160,12 @@
   gap: 0.35rem;
 }
 
-/* The heatmap: equal cells with no gaps or rounded corners (FM27-DESIGN section 7.1). */
-.grid {
-  border-collapse: collapse;
+/* The ★ before a preferred role, and the line that explains it. */
+.star {
+  color: var(--accent);
 }
 
-.grid th {
-  padding: 0 0.75rem 0 0;
-  color: var(--muted);
-  font-weight: 400;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.grid td {
-  width: 9rem;
-  min-width: 9rem;
-  max-width: 9rem;
-  height: 3rem;
-  padding: 0.2rem 0.35rem;
-  text-align: center;
-  vertical-align: middle;
-}
-
-/* A preferred role is outlined inside its cell, so the cells stay the same size. */
-.preferred {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.cellScore {
-  display: block;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.cellName {
-  display: block;
-  overflow: hidden;
-  font-size: 0.75rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.legend {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
 }

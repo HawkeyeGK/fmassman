@@ -24,9 +24,9 @@ export interface MatrixRow {
   scores: ReadonlyMap<string, Score>;
 }
 
-/** My roles starts on when any role is preferred (FM27-DESIGN section 1). */
-export function startsWithMyRoles(roles: readonly StoredRole[]): boolean {
-  return roles.some((r) => r.preferred);
+/** My roles starts on when the chosen tactic has any role (FM27-DESIGN section 1). */
+export function startsWithMyRoles(preferredIds: ReadonlySet<string>): boolean {
+  return preferredIds.size > 0;
 }
 
 /**
@@ -37,13 +37,13 @@ export function startsWithMyRoles(roles: readonly StoredRole[]): boolean {
 export function matrixColumns(
   roles: readonly StoredRole[],
   mode: MatrixMode,
-  options: { category: string; myRoles: boolean },
+  options: { category: string; myRoles: boolean; preferredIds: ReadonlySet<string> },
 ): MatrixColumn[] {
   const goalkeepers = mode === 'Goalkeepers';
   return roles
     .filter((r) => (goalkeepers ? r.category === GOALKEEPER_CATEGORY : r.phase === mode && r.category !== GOALKEEPER_CATEGORY))
     .filter((r) => goalkeepers || options.category === '' || r.category === options.category)
-    .filter((r) => !options.myRoles || r.preferred)
+    .filter((r) => !options.myRoles || options.preferredIds.has(r.id))
     .map((r) => ({ id: r.id, name: r.name, category: r.category, phase: r.phase }))
     .sort((a, b) =>
       goalkeepers

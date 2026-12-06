@@ -14,12 +14,13 @@ import type { ImportPlan } from './importPlan';
 import { saveImport } from './imports';
 import { addedTagProblems, type PlayerEdit } from './playerEdits';
 import { deletePlayer, loadPlayers, updatePlayer, writePlayer } from './players';
-import { readablePreferred, resetToBaseline } from './roleConfig';
-import { InvalidStoredRolesError, loadRoles, loadStoredRolesUnchecked, saveRoles } from './roles';
+import { resetToBaseline } from './roleConfig';
+import { InvalidStoredRolesError, loadRoles, saveRoles } from './roles';
 import * as saves from './saves';
 import { moveTag, newTag, renameTag, setArchived, setDefault, sortTags } from './tagConfig';
 import * as tags from './tags';
-import type { CardView, Player, PlayerInput, SaveWithId, StoredRole, Tag, TagColor, TagWithId } from './types';
+import { loadTactics, saveTactics } from './tactics';
+import type { CardView, Player, PlayerInput, SaveWithId, StoredRole, Tactic, Tag, TagColor, TagWithId } from './types';
 
 // The in-memory store for the current save (docs/FM27-DESIGN.md sections 2 and 7). It loads the
 // save list once, and the current save's players once per session. Players are read again only
@@ -52,6 +53,10 @@ export interface AppState {
   rolesError: string | null;
   /** True when the stored roles failed the check, so Reset is offered to repair them. */
   rolesInvalid: boolean;
+  /** Every tactic, shared by every save; null until loaded. Empty when none was created. */
+  tactics: readonly Tactic[] | null;
+  tacticsStatus: 'idle' | 'loading' | 'ready' | 'error';
+  tacticsError: string | null;
   /** The current save's boards in tab order; null until the Boards page first loads them. */
   boards: readonly BoardWithId[] | null;
   boardsStatus: 'idle' | 'loading' | 'ready' | 'error';
@@ -98,10 +103,15 @@ export interface AppStore {
    */
   changeRoles(change: (roles: readonly StoredRole[]) => StoredRole[]): Promise<void>;
   /**
-   * Replaces the roles with the baseline, keeping preferred ticks (BUSINESS-RULES section 4). When
-   * the stored roles failed the check, it reads them again and keeps the ticks it can still read.
+   * Replaces the roles with the baseline (BUSINESS-RULES section 4). Tactics are not touched.
+   * This also repairs stored roles that failed the check.
    */
   resetRoles(): Promise<void>;
+  /**
+   * Applies a change to the tactics and writes them, one at a time like changeRoles. A failed
+   * write leaves the tactics as they were.
+   */
+  changeTactics(change: (tactics: readonly Tactic[]) => Tactic[]): Promise<void>;
   /** Loads the current save's boards, once per save; later calls return at once. */
   loadBoards(): Promise<void>;
   /**
@@ -125,6 +135,7 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
   let state: AppState = {
     saves: null, currentSaveId: null, players: null, tags: null, status: 'idle', error: null,
     roles: null, rolesStatus: 'idle', rolesError: null, rolesInvalid: false,
+    tactics: null, tacticsStatus: 'idle', tacticsError: null,
     boards: null, boardsStatus: 'idle', boardsError: null,
   };
   const listeners = new Set<() => void>();
@@ -133,6 +144,7 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
   let loadNumber = 0;
   // The tails of the queues of roles writes and tag writes.
   let rolesWrites: Promise<void> = Promise.resolve();
+  let tacticsWrites: Promise<void> = Promise.resolve();
   let tagWrites: Promise<void> = Promise.resolve();
   let playerWrites: Promise<void> = Promise.resolve();
   let boardWrites: Promise<void> = Promise.resolve();
@@ -202,13 +214,34 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
     });
   }
 
-  /** Replaces stored roles that failed the check with the baseline, keeping the ticks still readable. */
+  /** Replaces stored roles that failed the check with the baseline. */
   function repairRoles(): Promise<void> {
     return queueRolesWrite(async () => {
-      const next = resetToBaseline(readablePreferred(await loadStoredRolesUnchecked()));
+      const next = resetToBaseline();
       await saveRoles(next);
       set({ roles: next, rolesStatus: 'ready', rolesError: null, rolesInvalid: false });
     });
+  }
+
+  async function loadAllTactics(): Promise<void> {
+    set({ tacticsStatus: 'loading', tacticsError: null });
+    try {
+      set({ tactics: await loadTactics(), tacticsStatus: 'ready' });
+    } catch (e) {
+      set({ tacticsStatus: 'error', tacticsError: messageOf(e) });
+    }
+  }
+
+  function changeTactics(change: (tactics: readonly Tactic[]) => Tactic[]): Promise<void> {
+    const run = tacticsWrites.then(async () => {
+      const current = state.tactics;
+      if (current === null) throw new Error('The tactics have not loaded yet.');
+      const next = change(current);
+      await saveTactics(next);
+      set({ tactics: next });
+    });
+    tacticsWrites = run.catch(() => undefined);
+    return run;
   }
 
   /**
@@ -370,7 +403,7 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
     },
 
     start() {
-      started ??= Promise.all([loadSaves(), loadAllRoles()]).then(() => undefined);
+      started ??= Promise.all([loadSaves(), loadAllRoles(), loadAllTactics()]).then(() => undefined);
       return started;
     },
 
@@ -493,8 +526,10 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
 
     changeRoles,
 
+    changeTactics,
+
     resetRoles() {
-      return state.rolesInvalid ? repairRoles() : changeRoles(resetToBaseline);
+      return state.rolesInvalid ? repairRoles() : changeRoles(() => resetToBaseline());
     },
 
     loadBoards: loadCurrentBoards,

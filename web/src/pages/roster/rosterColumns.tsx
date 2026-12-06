@@ -25,7 +25,7 @@ function BestRoleCell({ best }: { best: BestRole | null }) {
   return (
     <span
       className={`${styles.best} ${best.preferred ? '' : styles.fallback}`}
-      title={best.preferred ? undefined : 'None of your preferred roles applies, so this is the best of all roles.'}
+      title={best.preferred ? undefined : 'No tactic role applies, so this is the best of all roles.'}
     >
       <span className={styles.roleName} title={best.name}>
         {best.name}

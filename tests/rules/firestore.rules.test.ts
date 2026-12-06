@@ -58,6 +58,7 @@ const paths: [string, Record<string, unknown>][] = [
   ['saves/s1/imports/i1', { fileName: 'squad.csv' }],
   ['saves/s1/boards/b1', { name: 'Squad depth' }],
   ['config/roles', { roles: [] }],
+  ['config/tactics', { tactics: [] }],
 ];
 
 describe('firestore.rules', () => {

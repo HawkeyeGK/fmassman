@@ -7,6 +7,8 @@ import type { Phase } from '../../calc/roleFit';
 import { DataTable } from '../../components/DataTable';
 import { toCalcRoles } from '../../data/roleConfig';
 import { useAppState } from '../../data/StoreProvider';
+import { TacticPicker } from '../../components/TacticPicker';
+import { useTacticChoice } from '../tacticMemory';
 import type { Player } from '../../data/types';
 import { cellText } from '../matrix/matrixModel';
 import { rosterRow } from '../roster/rosterRows';
@@ -48,11 +50,12 @@ function PlayerDetails({ player, players }: { player: Player; players: ReadonlyM
   const [phase, setPhase] = useState<Phase>('InPossession');
   const lastGameDate = saves?.find((s) => s.id === currentSaveId)?.lastGameDate;
 
+  const tactic = useTacticChoice('player');
+  const preferredIds = tactic.preferredIds;
   const row = useMemo(() => {
-    const preferredIds = new Set((roles ?? []).filter((r) => r.preferred).map((r) => r.id));
     return rosterRow(player, roles ? toCalcRoles(roles) : null, preferredIds, lastGameDate);
-  }, [player, roles, lastGameDate]);
-  const list = useMemo(() => (roles ? roleList(player, roles, phase) : []), [player, roles, phase]);
+  }, [player, roles, preferredIds, lastGameDate]);
+  const list = useMemo(() => (roles ? roleList(player, roles, phase, preferredIds) : []), [player, roles, phase, preferredIds]);
   const scale = useMemo(
     () => (roles ? colourScale(players.values(), player, roles, phase) : null),
     [players, player, roles, phase],
@@ -78,6 +81,7 @@ function PlayerDetails({ player, players }: { player: Player; players: ReadonlyM
             </button>
           ))}
         </div>
+        <TacticPicker tactics={tactic.tactics} value={tactic.tacticId} onChange={tactic.setTacticId} error={tactic.error} />
       </div>
       {rolesStatus === 'loading' || rolesStatus === 'idle' ? (
         <p className="muted">Loading roles…</p>
@@ -88,7 +92,7 @@ function PlayerDetails({ player, players }: { player: Player; players: ReadonlyM
       ) : (
         <>
           <p className={`muted ${styles.legend}`}>
-            <span className={styles.star}>★</span> marks a preferred role. Click a heading to sort.
+            <span className={styles.star}>★</span> marks a role of the chosen tactic. Click a heading to sort.
           </p>
           <DataTable
             tableId="player-roles"
@@ -117,7 +121,7 @@ function roleColumns(scale: HeatScale): ColumnDef<RoleListRow, any>[] {
       cell: (c) => (
         <>
           {c.row.original.preferred && (
-            <span className={styles.star} title="Preferred role" aria-label="Preferred role">
+            <span className={styles.star} title="Role of the chosen tactic" aria-label="Role of the chosen tactic">
               ★{' '}
             </span>
           )}

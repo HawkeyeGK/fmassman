@@ -90,15 +90,19 @@ export interface RoleListRow {
  * other role (BUSINESS-RULES section 3). Scores with ranges or unknowns sort by the calculated
  * score, as everywhere else (UI-DESIGN, Uncertainty, heatmaps).
  */
-export function roleList(player: Player, roles: readonly StoredRole[], phase: Phase): RoleListRow[] {
-  const preferred = new Set(roles.filter((r) => r.preferred).map((r) => r.id));
+export function roleList(
+  player: Player,
+  roles: readonly StoredRole[],
+  phase: Phase,
+  preferredIds: ReadonlySet<string>,
+): RoleListRow[] {
   return roleFits(player.attrs, player.isGoalkeeper, toCalcRoles(roles), phase)
     .map((fit) => ({
       id: fit.roleId,
       name: fit.roleName,
       category: fit.category,
       score: fit.score,
-      preferred: preferred.has(fit.roleId),
+      preferred: preferredIds.has(fit.roleId),
     }))
     .sort((a, b) => b.score.value - a.score.value || a.name.localeCompare(b.name));
 }

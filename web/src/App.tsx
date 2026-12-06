@@ -12,6 +12,7 @@ import { RolesPage } from './pages/roles/RolesPage';
 import { RosterPage } from './pages/roster/RosterPage';
 import { SavesPage } from './pages/saves/SavesPage';
 import { TagAssignmentsPage } from './pages/tagAssignments/TagAssignmentsPage';
+import { TacticsPage } from './pages/tactics/TacticsPage';
 import { TagsPage } from './pages/tags/TagsPage';
 
 // The pages agreed in docs/FM27-DESIGN.md section 1. Each is built in its own feature PR
@@ -25,6 +26,7 @@ const PAGES = [
   { path: '/import', label: 'Import' },
   { path: '/tags', label: 'Tags' },
   { path: '/tag-assignments', label: 'Player Tags' },
+  { path: '/tactics', label: 'Tactics', shared: true }, // tactics are shared by every save
   { path: '/roles', label: 'Roles', shared: true }, // roles are shared by every save
 ] as const;
 
@@ -37,6 +39,7 @@ const BUILT: Partial<Record<(typeof PAGES)[number]['path'], () => ReactNode>> = 
   '/import': ImportPage,
   '/tags': TagsPage,
   '/tag-assignments': TagAssignmentsPage,
+  '/tactics': TacticsPage,
   '/roles': RolesPage,
 };
 

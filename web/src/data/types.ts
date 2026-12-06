@@ -108,8 +108,21 @@ export interface StoredRole {
   name: string;
   category: string;
   phase: Phase;
-  preferred: boolean; // shown by the "My roles" toggle; kept by Reset
   weights: Partial<Record<AttrKey, number>>;
+}
+
+/** One tactic in config/tactics: a name and the roles it prefers in each phase (BUSINESS-RULES section 4). */
+export interface Tactic {
+  id: string;
+  name: string;
+  inRoles: string[]; // ids of In possession roles
+  outRoles: string[]; // ids of Out of possession roles
+}
+
+/** config/tactics: every tactic in one document, shared by every save. */
+export interface TacticsConfig {
+  tactics: Tactic[];
+  updatedAt: Timestamp;
 }
 
 /** config/roles: every role in one document, shared by every save. */

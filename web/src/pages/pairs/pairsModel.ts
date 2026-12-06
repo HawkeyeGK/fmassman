@@ -34,21 +34,21 @@ function byCategoryThenName(a: StoredRole, b: StoredRole): number {
 }
 
 /**
- * The roles offered for a phase, in category order. With My roles on, the preferred roles come
+ * The roles offered for a phase, in category order. With My roles on, the chosen tactic's roles come
  * first. When the other phase's role is picked, only roles of the same kind are offered
  * (goalkeeper or outfield), so a pair never mixes the two.
  */
 export function roleOptions(
   roles: readonly StoredRole[],
   phase: Phase,
-  options: { myRoles: boolean; other: { category: string } | null },
+  options: { myRoles: boolean; preferredIds: ReadonlySet<string>; other: { category: string } | null },
 ): StoredRole[] {
   const list = roles
     .filter((r) => r.phase === phase)
     .filter((r) => options.other === null || isGoalkeeperRole(r) === isGoalkeeperRole(options.other))
     .sort(byCategoryThenName);
   if (!options.myRoles) return list;
-  return [...list.filter((r) => r.preferred), ...list.filter((r) => !r.preferred)];
+  return [...list.filter((r) => options.preferredIds.has(r.id)), ...list.filter((r) => !options.preferredIds.has(r.id))];
 }
 
 /** The average of two scores: value to one decimal, with the range and confidence averaged too. */
@@ -80,21 +80,20 @@ export function pairRows(players: readonly Player[], inRole: StoredRole, outRole
 
 /**
  * The in/out pair with the highest average score across the players (FM26's Best fit). With My
- * roles on, a phase's preferred roles are tried, or all of that phase's roles if none is
- * preferred. Goalkeepers are matched with goalkeeper roles, everyone else with outfield roles.
+ * roles on, a phase's roles in the chosen tactic are tried, or all of that phase's roles if it has none. Goalkeepers are matched with goalkeeper roles, everyone else with outfield roles.
  * Ties keep the first pair in category order. Null when there are no players.
  */
 export function bestPair(
   players: readonly Player[],
   roles: readonly StoredRole[],
-  options: { myRoles: boolean; goalkeepers: boolean },
+  options: { myRoles: boolean; preferredIds: ReadonlySet<string>; goalkeepers: boolean },
 ): BestPair | null {
   const pool = players.filter((p) => p.isGoalkeeper === options.goalkeepers);
   if (pool.length === 0) return null;
 
   function candidates(phase: Phase): StoredRole[] {
     const ofPhase = roles.filter((r) => r.phase === phase && isGoalkeeperRole(r) === options.goalkeepers).sort(byCategoryThenName);
-    const preferred = ofPhase.filter((r) => r.preferred);
+    const preferred = ofPhase.filter((r) => options.preferredIds.has(r.id));
     return options.myRoles && preferred.length > 0 ? preferred : ofPhase;
   }
 

@@ -54,10 +54,6 @@
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.list input[type='checkbox'] {
-  accent-color: var(--accent);
-}
-
 .groupHeading {
   margin: 0.5rem 0.75rem 0.25rem;
   font-size: 0.8rem;

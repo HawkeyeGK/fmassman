@@ -1,13 +1,50 @@
 .title {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 0.5rem 1rem;
   margin-bottom: 0.75rem;
 }
 
 .title h1 {
   margin: 0;
+}
+
+/* The player's tags as pills in the tag colours, then the + Tags button. */
+.titleTags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.titleTag {
+  padding: 0 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--tag-color);
+  color: var(--tag-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* An archived tag the player still has: grey, no colour (BUSINESS-RULES section 5). */
+.archivedTag {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.titleTags :global(.pill),
+.title > :global(.pill),
+.popoverWrap > :global(.pill) {
+  padding-top: 0.05rem;
+  padding-bottom: 0.05rem;
+  font-size: 0.8rem;
+}
+
+.saving {
+  min-width: 4.5rem;
 }
 
 /* Previous and Next, at the right end of the title row. */
@@ -20,39 +57,142 @@
   font-variant-numeric: tabular-nums;
 }
 
+.popoverWrap {
+  position: relative;
+  display: inline-block;
+}
+
+.popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  min-width: 12rem;
+  max-width: 20rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.5);
+}
+
+/* The … menu is at the right end of the row, so its panel opens leftwards. */
+.menuPanel {
+  left: auto;
+  right: 0;
+}
+
+.menuItem {
+  display: block;
+  width: 100%;
+  padding: 0.15rem 0.4rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: none;
+  color: var(--danger);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--bg);
+}
+
+.tagSearch {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0.3rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  color-scheme: dark;
+}
+
+.tagList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tagOption {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.05rem 0.2rem;
+  white-space: nowrap;
+}
+
+.tagOption input {
+  accent-color: var(--accent);
+}
+
+.archived {
+  color: var(--muted);
+}
+
+.error {
+  margin: 0 0 0.75rem;
+  color: var(--danger);
+}
+
 .page h2 {
   font-size: 1rem;
   margin: 1.25rem 0 0.5rem;
 }
 
-.page h3 {
-  font-size: 0.85rem;
-  margin: 0 0 0.35rem;
-  color: var(--accent);
-}
-
-/* The header card: profile, contract, ratings and best roles side by side. */
+/* The header card: six columns in a row, wrapping to further rows in a narrower window. */
 .card {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 2.5rem;
+  gap: 0 1rem;
   padding: 0 1rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
   background: var(--surface);
 }
 
+.card > section,
+.stack {
+  flex: 1 1 8.5rem;
+  min-width: 0;
+}
+
+/* Profile and Position have the wider values (selects, personality), so they get a larger share. */
+.card > .wide {
+  flex: 1.5 1 10rem;
+}
+
+/* Ratings has the longest labels beside a value and its "±" slot. */
+.card > .ratings {
+  flex: 1 1 11.5rem;
+}
+
 .card h2 {
-  margin-top: 0.75rem;
+  margin: 0.75rem 0 0.35rem;
   color: var(--accent);
   font-size: 0.85rem;
+}
+
+/* Position with Contract under it. */
+.stack {
+  display: flex;
+  flex-direction: column;
 }
 
 .fields,
 .attrList {
   display: grid;
-  grid-template-columns: auto auto;
-  gap: 0.15rem 1rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.15rem 0.5rem;
+  align-items: center;
+  align-content: start;
   margin: 0;
 }
 
@@ -64,6 +204,7 @@
 .fields dd,
 .attrList dd {
   margin: 0;
+  min-width: 0;
 }
 
 .attrList dd {
@@ -71,11 +212,25 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The attributes in the game's three columns. */
-.attrs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 3rem;
+/* Selects as tall as a plain row, so an editable row is no taller than the rest. */
+.fields select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  display: block;
+  height: 1.3em;
+  padding: 0 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-overflow: ellipsis;
+  color-scheme: dark;
+}
+
+.fields select:disabled {
+  opacity: 0.5;
 }
 
 /* Exact values in white, ranges in grey, unknowns as a muted dash (FM27-DESIGN section 7.1). */
@@ -99,16 +254,11 @@
 /* A fixed slot after each number, so "±" never shifts the alignment. */
 .pm {
   display: inline-block;
-  width: 2.2em;
+  width: 2em;
   padding-left: 0.2em;
   text-align: left;
   color: var(--muted);
   font-size: 0.8em;
-}
-
-/* The best of all roles, shown when no preferred role applies (owner decision, 2026-12-03). */
-.fallback {
-  color: var(--muted);
 }
 
 /* Personality and playing-time tiers, as on the Roster. */
@@ -168,4 +318,37 @@
 .legend {
   margin: 0 0 0.5rem;
   font-size: 0.85rem;
+}
+
+.dialog {
+  max-width: 28rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.page .dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.tagOption input[aria-disabled='true'] {
+  opacity: 0.5;
 }

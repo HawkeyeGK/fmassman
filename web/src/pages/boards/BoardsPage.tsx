@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router-dom';
 import { sortBoards, type BoardItemsEdit, type BoardWithId } from '../../data/boardConfig';
+import { convertBoardLayout, needsLayoutConversion } from '../../data/boardLayout';
 import { toCalcRoles } from '../../data/roleConfig';
 import { useAppState, useAppStore } from '../../data/StoreProvider';
-import { CARD_VIEWS, type CardView } from '../../data/types';
 import { BoardCanvas } from './BoardCanvas';
-import { VIEW_LABELS } from './cardModel';
 import { SideList } from './SideList';
 import { forgetSideTags } from './sideTagMemory';
 import { forgetView } from './viewMemory';
@@ -80,8 +79,6 @@ function NameInput({ initial, label, onSave, onCancel }: { initial: string; labe
   );
 }
 
-const NO_PREFERRED_ROLES: ReadonlySet<string> = new Set();
-
 export function BoardsPage() {
   const { boardId } = useParams();
   const store = useAppStore();
@@ -102,8 +99,6 @@ export function BoardsPage() {
   }, [boardId]);
 
   const calcRoles = useMemo(() => (roles ? toCalcRoles(roles) : null), [roles]);
-  // Boards show best roles of no tactic until they get a tactic of their own (docs/FM27-DESIGN.md section 12).
-  const preferredIds = NO_PREFERRED_ROLES;
   const lastGameDate = saves?.find((s) => s.id === currentSaveId)?.lastGameDate;
 
   /** Runs a change, showing that it is saving and any error it ends with. */
@@ -132,8 +127,10 @@ export function BoardsPage() {
 
   const sorted = sortBoards(boards);
   if (boardId === undefined && sorted.length > 0) return <Navigate to={`/boards/${encodeURIComponent(sorted[0]!.id)}`} replace />;
-  const board = boardId === undefined ? undefined : sorted.find((b) => b.id === boardId);
-  const index = board ? sorted.indexOf(board) : -1;
+  const stored = boardId === undefined ? undefined : sorted.find((b) => b.id === boardId);
+  // A board saved for the earlier card sizes is shown converted; it is stored only once the owner changes it.
+  const board = stored && convertBoardLayout(stored);
+  const index = stored ? sorted.indexOf(stored) : -1;
 
   function createBoard(name: string) {
     void run(store.createBoard(name)).then((id) => {
@@ -213,23 +210,6 @@ export function BoardsPage() {
               Delete
             </button>
             <span className={styles.sep} />
-            <label className={styles.field}>
-              Cards show
-              <select
-                value={board.cardView}
-                disabled={busy > 0}
-                onChange={(e) => {
-                  const cardView = e.target.value as CardView;
-                  void run(store.setBoardOptions(board.id, { cardView }));
-                }}
-              >
-                {CARD_VIEWS.map((v) => (
-                  <option key={v} value={v}>
-                    {VIEW_LABELS[v]}
-                  </option>
-                ))}
-              </select>
-            </label>
             <button
               type="button"
               className={`pill${board.snap ? ' active' : ''}`}
@@ -269,7 +249,7 @@ export function BoardsPage() {
             players={players}
             tags={tags}
             roles={calcRoles}
-            preferredIds={preferredIds}
+            layoutSaved={!needsLayoutConversion(stored!)}
             lastGameDate={lastGameDate}
             storage={window.localStorage}
             onEdit={onEdit}

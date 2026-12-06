@@ -1,4 +1,7 @@
+import { GRID, snapPoint } from '../../data/boardLayout';
 import type { BoardPoint } from '../../data/types';
+
+export { GRID, snapPoint };
 
 // Board maths with no React or DOM: snapping, pan and zoom, Fit and box selection
 // (docs/FM27-DESIGN.md section 12). Board coordinates are what Firestore stores; screen
@@ -18,17 +21,9 @@ export interface Rect {
   height: number;
 }
 
-export const GRID = 20;
 export const MIN_ZOOM = 0.25;
 export const MAX_ZOOM = 2;
 export const DEFAULT_VIEW: View = { x: 40, y: 40, zoom: 1 };
-
-/** A position on the grid when snapping is on; otherwise rounded to a whole pixel. */
-export function snapPoint(p: BoardPoint, snap: boolean): BoardPoint {
-  const to = (n: number) => (snap ? Math.round(n / GRID) * GRID : Math.round(n));
-  // Adding 0 turns -0 into 0, so a snapped position never stores -0.
-  return { x: to(p.x) + 0, y: to(p.y) + 0 };
-}
 
 export function clampZoom(zoom: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));

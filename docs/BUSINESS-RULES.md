@@ -225,8 +225,15 @@ The owner wants to try different approaches here before settling on one. *(Owner
   competition registration). *(Owner decision, 2026-11-30)*
 - A player can be on any number of boards, once per board. Removing a card takes the player off
   that board only. *(Owner decision, 2026-11-30)*
-- Cards always show the player's latest data; nothing is copied or pushed. Each board chooses
-  which fields its cards show. *(Owner decision, 2026-11-30)*
+- Cards always show the player's latest data; nothing is copied or pushed. Every card on every
+  board has one layout and one size. *(Owner decision, 2026-11-30; one layout 2026-12-06)*
+- A card shows a pair of best roles, In possession and Out of possession, for each position the
+  player can play, best position first, at most four (a "+N" lists the rest). A position's roles
+  are those of its role category, found the same way as the position group from Best Pos
+  (section 6); positions with no category are ignored and positions with the same category share
+  a pair. The pair's roles are the best scoring In and Out role of that category, or a dash where
+  there is none. When a board has a tactic, only the tactic's roles count. *(Owner decision,
+  2026-12-06)*
 - When a player's status becomes Released or Scouted Cuts, their card is removed from every
   board in the save. If they later return to Roster or Scouted, they go back to the side list
   and are not placed on any board automatically. *(Owner decision, 2026-12-01)*

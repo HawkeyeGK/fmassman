@@ -9,6 +9,7 @@ import {
   type BoardItemsEdit,
   type BoardWithId,
 } from './boardConfig';
+import { convertBoardLayout, needsLayoutConversion } from './boardLayout';
 import * as boards from './boards';
 import type { ImportPlan } from './importPlan';
 import { saveImport } from './imports';
@@ -20,7 +21,7 @@ import * as saves from './saves';
 import { moveTag, newTag, renameTag, setArchived, setDefault, sortTags } from './tagConfig';
 import * as tags from './tags';
 import { loadTactics, saveTactics } from './tactics';
-import type { CardView, Player, PlayerInput, SaveWithId, StoredRole, Tactic, Tag, TagColor, TagWithId } from './types';
+import type { Player, PlayerInput, SaveWithId, StoredRole, Tactic, Tag, TagColor, TagWithId } from './types';
 
 // The in-memory store for the current save (docs/FM27-DESIGN.md sections 2 and 7). It loads the
 // save list once, and the current save's players once per session. Players are read again only
@@ -121,7 +122,7 @@ export interface AppStore {
   createBoard(name: string): Promise<string>;
   renameBoard(boardId: string, name: string): Promise<void>;
   moveBoard(boardId: string, direction: 'left' | 'right'): Promise<void>;
-  setBoardOptions(boardId: string, options: { cardView?: CardView; snap?: boolean }): Promise<void>;
+  setBoardOptions(boardId: string, options: { snap?: boolean }): Promise<void>;
   deleteBoard(boardId: string): Promise<void>;
   /** Changes a board's cards and headings, worked out from the board the earlier edits left. */
   editBoard(boardId: string, change: (board: BoardWithId) => BoardItemsEdit): Promise<void>;
@@ -374,6 +375,17 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
     return board;
   }
 
+  /**
+   * Stores a board still laid out for the earlier card sizes, converted to the fixed card, the
+   * first time the owner changes it (docs/FM27-DESIGN.md section 12). Returns the board as stored.
+   */
+  async function storeConverted(saveId: string, board: BoardWithId): Promise<BoardWithId> {
+    if (!needsLayoutConversion(board)) return board;
+    const next = convertBoardLayout(board);
+    await boards.saveConvertedLayout(saveId, next);
+    return next;
+  }
+
   function replaced(current: readonly BoardWithId[], board: BoardWithId): BoardWithId[] {
     return current.map((b) => (b.id === board.id ? board : b));
   }
@@ -543,7 +555,7 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
 
     renameBoard(boardId, name) {
       return changeBoards(async (saveId, current) => {
-        const board = renameBoard(current, boardId, name);
+        const board = await storeConverted(saveId, renameBoard(current, boardId, name));
         await boards.updateBoard(saveId, board, ['name']);
         return { next: replaced(current, board), result: undefined };
       });
@@ -552,16 +564,21 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
     moveBoard(boardId, direction) {
       return changeBoards(async (saveId, current) => {
         const changes = moveBoard(current, boardId, direction);
-        if (changes.length > 0) await boards.reorderBoards(saveId, changes);
         const orders = new Map(changes.map((c) => [c.id, c.order]));
-        return { next: current.map((b) => ({ ...b, order: orders.get(b.id) ?? b.order })), result: undefined };
+        // Every board whose tab order is saved is converted too, so a save of a board always stores its layout.
+        const prepared: BoardWithId[] = [];
+        for (const b of current) prepared.push(orders.has(b.id) ? await storeConverted(saveId, b) : b);
+        if (changes.length > 0) await boards.reorderBoards(saveId, changes);
+        return { next: prepared.map((b) => ({ ...b, order: orders.get(b.id) ?? b.order })), result: undefined };
       });
     },
 
     setBoardOptions(boardId, options) {
       return changeBoards(async (saveId, current) => {
-        const board = { ...findBoard(current, boardId), ...options };
-        const fields = (['cardView', 'snap'] as const).filter((f) => f in options);
+        const fields = (['snap'] as const).filter((f) => f in options);
+        // Converted before the new snap setting applies, so the positions are rounded as the owner saw them.
+        const stored = fields.length > 0 ? await storeConverted(saveId, findBoard(current, boardId)) : findBoard(current, boardId);
+        const board = { ...stored, ...options };
         if (fields.length > 0) await boards.updateBoard(saveId, board, fields);
         return { next: replaced(current, board), result: undefined };
       });
@@ -576,9 +593,11 @@ export function createAppStore(storage: KeyValueStorage): AppStore {
 
     editBoard(boardId, change) {
       return changeBoards(async (saveId, current) => {
-        const board = findBoard(current, boardId);
+        // The change is worked out on the board as the page shows it, in the fixed card's positions.
+        const board = convertBoardLayout(findBoard(current, boardId));
         const edit = change(board);
         if (isEmptyEdit(edit)) return { next: [...current], result: undefined };
+        await storeConverted(saveId, findBoard(current, boardId));
         await boards.editBoardItems(saveId, boardId, edit);
         return { next: replaced(current, applyItemsEdit(board, edit)), result: undefined };
       });

@@ -1,3 +1,4 @@
+import { CARD_LAYOUT } from './boardLayout';
 import { CARD_VIEWS, type Board, type BoardHeading, type BoardPoint, type PlayerStatus } from './types';
 
 // The squad board rules that need no Firestore (docs/FM27-DESIGN.md section 12,
@@ -55,11 +56,11 @@ function findBoard<T extends { id: string }>(boards: readonly T[], id: string): 
   return board;
 }
 
-/** A new, empty board after the last tab: cards show roles and snap to the grid. */
+/** A new, empty board after the last tab: it snaps to the grid and is laid out for the fixed card. */
 export function newBoard(boards: readonly BoardWithId[], rawName: string): BoardFields {
   const name = checkedName(rawName);
   const order = boards.length === 0 ? 0 : Math.max(...boards.map((b) => b.order)) + 1;
-  return { name, order, cardView: 'roles', snap: true, cards: {}, headings: [] };
+  return { name, order, cardLayout: CARD_LAYOUT, snap: true, cards: {}, headings: [] };
 }
 
 export function renameBoard(boards: readonly BoardWithId[], id: string, rawName: string): BoardWithId {
@@ -169,13 +170,17 @@ function cardsProblems(cards: unknown): string[] {
 }
 
 /** What is wrong with a whole board before it is written; empty when it is valid. */
-export function boardProblems(board: Record<keyof BoardFields, unknown>): string[] {
+export function boardProblems(board: Partial<Record<keyof BoardFields, unknown>>): string[] {
   const problems: string[] = [];
   if (typeof board.name !== 'string' || normalizeText(board.name) === null) problems.push('name must not be blank');
   if (typeof board.order !== 'number' || !Number.isInteger(board.order) || board.order < 0) {
     problems.push('order must be a whole number from 0');
   }
-  if (!(CARD_VIEWS as readonly unknown[]).includes(board.cardView)) problems.push(`card view ${String(board.cardView)} is not allowed`);
+  // Only boards saved before the fixed card carry a card view; it is checked while they still do.
+  if (board.cardView !== undefined && !(CARD_VIEWS as readonly unknown[]).includes(board.cardView)) {
+    problems.push(`card view ${String(board.cardView)} is not allowed`);
+  }
+  if (board.cardLayout !== undefined && board.cardLayout !== CARD_LAYOUT) problems.push(`card layout ${String(board.cardLayout)} is not allowed`);
   if (typeof board.snap !== 'boolean') problems.push('snap must be true or false');
   problems.push(...cardsProblems(board.cards), ...headingsProblems(board.headings));
   return problems;

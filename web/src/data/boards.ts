@@ -11,6 +11,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { firebase } from './firebase';
+import { CARD_LAYOUT } from './boardLayout';
 import { boardProblems, itemsEditProblems, sortBoards, type BoardFields, type BoardItemsEdit, type BoardWithId } from './boardConfig';
 import type { Board } from './types';
 
@@ -31,11 +32,13 @@ function stored(board: BoardFields): BoardFields {
   const fields: BoardFields = {
     name: board.name,
     order: board.order,
-    cardView: board.cardView,
     snap: board.snap,
     cards: board.cards,
     headings: board.headings,
   };
+  // Firestore refuses undefined, so the two layout fields are written only when the board has them.
+  if (board.cardLayout !== undefined) fields.cardLayout = board.cardLayout;
+  if (board.cardView !== undefined) fields.cardView = board.cardView;
   const problems = boardProblems(fields);
   if (problems.length > 0) throw new Error(`The board was not saved: ${problems.join('; ')}.`);
   return fields;
@@ -65,12 +68,29 @@ export async function createBoard(saveId: string, board: BoardFields): Promise<B
 export async function updateBoard(
   saveId: string,
   board: BoardWithId,
-  fields: readonly ('name' | 'cardView' | 'snap')[],
+  fields: readonly ('name' | 'snap')[],
 ): Promise<void> {
   const checked = stored(board);
   const patch: Record<string, unknown> = { updatedAt: serverTimestamp() };
   for (const f of fields) patch[f] = checked[f];
   await updateDoc(boardRef(saveId, board.id), patch);
+}
+
+/**
+ * Stores a board converted to the fixed card size (convertBoardLayout): each card's position, the
+ * headings and the marker are written and the old cardView is removed, in one update. Each card is
+ * its own field, so a card placed meanwhile from another copy is left as stored. Fails if the board
+ * has been deleted.
+ */
+export async function saveConvertedLayout(saveId: string, board: BoardWithId): Promise<void> {
+  const checked = stored(board);
+  if (checked.cardLayout !== CARD_LAYOUT) throw new Error('The board was not saved: its layout has not been converted.');
+  const pairs: unknown[] = [];
+  for (const [id, p] of Object.entries(checked.cards)) pairs.push(new FieldPath('cards', id), { x: p.x, y: p.y });
+  pairs.push('headings', checked.headings.map((h) => ({ id: h.id, text: h.text, x: h.x, y: h.y })));
+  pairs.push('cardLayout', CARD_LAYOUT, 'cardView', deleteField(), 'updatedAt', serverTimestamp());
+  const [field, value, ...more] = pairs;
+  await updateDoc(boardRef(saveId, board.id), field as FieldPath | string, value, ...more);
 }
 
 /** Writes new tab orders together, in one batch. */

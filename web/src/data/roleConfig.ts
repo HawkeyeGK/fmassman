@@ -12,14 +12,13 @@ export const MAX_WEIGHT = 10;
 /** The weight an attribute starts with when added to a role, as in the previous version. */
 export const DEFAULT_NEW_WEIGHT = 3;
 
-/** The baseline roles.json as stored roles, none preferred. A new copy on every call. */
+/** The baseline roles.json as stored roles, a new copy on every call. */
 export function baselineRoles(): StoredRole[] {
   return (baseline as unknown as BaselineRole[]).map((r) => ({
     id: r.Id,
     name: r.Name,
     category: r.Category,
     phase: r.Phase as StoredRole['phase'],
-    preferred: false,
     weights: { ...r.Weights } as StoredRole['weights'],
   }));
 }
@@ -35,10 +34,20 @@ export function toCalcRoles(roles: readonly StoredRole[]): Role[] {
   }));
 }
 
-/** The baseline, keeping the preferred tick of every role still in it (BUSINESS-RULES section 4). */
-export function resetToBaseline(current: readonly { id: string; preferred: boolean }[]): StoredRole[] {
-  const preferred = new Set(current.filter((r) => r.preferred).map((r) => r.id));
-  return baselineRoles().map((r) => ({ ...r, preferred: preferred.has(r.id) }));
+/** The baseline roles. Tactics are stored apart and are not touched (BUSINESS-RULES section 4). */
+export function resetToBaseline(): StoredRole[] {
+  return baselineRoles();
+}
+
+/**
+ * The roles with the old per-role preferred field removed. Roles stored before tactics carry it;
+ * the next write drops it. Tactics hold the preferred roles now.
+ */
+export function withoutPreferred(roles: readonly StoredRole[]): StoredRole[] {
+  return roles.map((r) => {
+    const { preferred: _old, ...rest } = r as StoredRole & { preferred?: unknown };
+    return rest;
+  });
 }
 
 function isGoalkeeperRole(role: { category: string }): boolean {
@@ -64,7 +73,6 @@ function roleProblems(role: Record<string, unknown>): string[] {
   if (typeof role.name !== 'string') problems.push('name must be text');
   if (typeof role.category !== 'string') problems.push('category must be text');
   if (role.phase !== 'InPossession' && role.phase !== 'OutPossession') problems.push(`phase ${String(role.phase)} is not allowed`);
-  if (typeof role.preferred !== 'boolean') problems.push('preferred must be true or false');
 
   const weights = role.weights;
   if (!isRecord(weights)) {
@@ -117,21 +125,6 @@ export function removeWeight(roles: readonly StoredRole[], roleId: string, key: 
     const { [key]: _removed, ...weights } = r.weights;
     return { ...r, weights };
   });
-}
-
-export function setPreferred(roles: readonly StoredRole[], roleId: string, preferred: boolean): StoredRole[] {
-  return changeRole(roles, roleId, (r) => ({ ...r, preferred }));
-}
-
-/**
- * The preferred ticks that can still be read from a stored roles list that failed the check:
- * entries with a text id and preferred set to true. Used when Reset repairs a broken document.
- */
-export function readablePreferred(raw: unknown): { id: string; preferred: boolean }[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.flatMap((entry: unknown) =>
-    isRecord(entry) && typeof entry.id === 'string' && entry.preferred === true ? [{ id: entry.id, preferred: true }] : [],
-  );
 }
 
 /** Up to three problems joined for a message, with a count of the rest, so a badly broken list stays readable. */

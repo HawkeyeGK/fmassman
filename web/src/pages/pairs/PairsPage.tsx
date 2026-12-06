@@ -12,6 +12,8 @@ import { compareNames } from '../../components/playerNames';
 import { ScoreCell } from '../../components/ScoreCell';
 import { useAppState } from '../../data/StoreProvider';
 import type { StoredRole } from '../../data/types';
+import { TacticPicker } from '../../components/TacticPicker';
+import { useTacticChoice } from '../tacticMemory';
 import { bestPair, pairRows, roleOptions, type PairRow } from './pairsModel';
 import styles from './PairsPage.module.css';
 
@@ -30,21 +32,23 @@ function scoreColumn(id: string, header: string, pick: (r: PairRow) => Score) {
   });
 }
 
-/** A role dropdown, its options grouped by category; with My roles on, the preferred roles first. */
+/** A role dropdown, its options grouped by category; with My roles on, the chosen tactic's roles first. */
 function RoleSelect({
   label,
   options,
   value,
   myRoles,
+  preferredIds,
   onChange,
 }: {
   label: string;
   options: StoredRole[];
   value: string;
   myRoles: boolean;
+  preferredIds: ReadonlySet<string>;
   onChange: (id: string) => void;
 }) {
-  const preferred = myRoles ? options.filter((r) => r.preferred) : [];
+  const preferred = myRoles ? options.filter((r) => preferredIds.has(r.id)) : [];
   const rest = options.filter((r) => !preferred.includes(r));
   const categories = [...new Set(rest.map((r) => r.category))].sort((a, b) => categoryRank(a) - categoryRank(b));
   return (
@@ -78,7 +82,9 @@ function RoleSelect({
 }
 
 export function PairsPage() {
-  const { players, tags, roles, rolesStatus } = useAppState();
+  const { players, tags, roles, rolesStatus, tacticsStatus } = useAppState();
+  const tactic = useTacticChoice('pairs');
+  const preferredIds = tactic.preferredIds;
   // The roles picked by hand; while a Best fit group is chosen, the pair comes from Best fit instead.
   const [pickedIn, setPickedIn] = useState('');
   const [pickedOut, setPickedOut] = useState('');
@@ -86,8 +92,8 @@ export function PairsPage() {
   const [myRolesChoice, setMyRolesChoice] = useState<boolean | null>(null);
   const [filter, setFilter] = useState<PlayerFilter | null>(null);
 
-  // My roles starts on when any role is preferred, as on Role Matrix.
-  const anyPreferred = roles !== null && roles.some((r) => r.preferred);
+  // My roles starts on when the chosen tactic has any role, as on Role Matrix.
+  const anyPreferred = preferredIds.size > 0;
   const myRoles = anyPreferred && (myRolesChoice ?? true);
   // Kept stable between renders, so Best fit only re-runs when something it uses changes.
   const current = useMemo(() => (tags ? (filter ?? initialFilter(tags)) : null), [tags, filter]);
@@ -97,8 +103,8 @@ export function PairsPage() {
   const best = useMemo(() => {
     if (group === '' || !players || !roles || !current) return null;
     const pool = [...players.values()].filter((p) => p.positionGroup === group && matchesFilter(p, current));
-    return bestPair(pool, roles, { myRoles, goalkeepers: group === GOALKEEPER_CATEGORY });
-  }, [group, players, roles, current, myRoles]);
+    return bestPair(pool, roles, { myRoles, preferredIds, goalkeepers: group === GOALKEEPER_CATEGORY });
+  }, [group, players, roles, current, myRoles, preferredIds]);
 
   const inId = group !== '' ? (best?.inId ?? '') : pickedIn;
   const outId = group !== '' ? (best?.outId ?? '') : pickedOut;
@@ -110,7 +116,7 @@ export function PairsPage() {
     [players, inRole, outRole],
   );
 
-  if (players === null || tags === null || rolesStatus === 'loading' || rolesStatus === 'idle') {
+  if (players === null || tags === null || rolesStatus === 'loading' || rolesStatus === 'idle' || tacticsStatus === 'loading' || tacticsStatus === 'idle') {
     return <p className="muted">Loading…</p>;
   }
   if (roles === null) {
@@ -125,8 +131,8 @@ export function PairsPage() {
   const shownFilter = current!;
   const rows = allRows.filter((r) => matchesFilter(r.player, shownFilter));
   // Each dropdown offers only roles of the other's kind, goalkeeper or outfield (owner decision, 2026-12-03).
-  const inOptions = roleOptions(roles, 'InPossession', { myRoles, other: outRole });
-  const outOptions = roleOptions(roles, 'OutPossession', { myRoles, other: inRole });
+  const inOptions = roleOptions(roles, 'InPossession', { myRoles, preferredIds, other: outRole });
+  const outOptions = roleOptions(roles, 'OutPossession', { myRoles, preferredIds, other: inRole });
 
   /** Picking a role by hand leaves Best fit, keeping the other role of the pair on screen. */
   function pick(phase: 'in' | 'out', id: string) {
@@ -177,11 +183,12 @@ export function PairsPage() {
             ))}
           </select>
         </label>
-        <RoleSelect label="In possession" options={inOptions} value={inId} myRoles={myRoles} onChange={(id) => pick('in', id)} />
-        <RoleSelect label="Out of possession" options={outOptions} value={outId} myRoles={myRoles} onChange={(id) => pick('out', id)} />
+        <RoleSelect label="In possession" options={inOptions} value={inId} myRoles={myRoles} preferredIds={preferredIds} onChange={(id) => pick('in', id)} />
+        <RoleSelect label="Out of possession" options={outOptions} value={outId} myRoles={myRoles} preferredIds={preferredIds} onChange={(id) => pick('out', id)} />
         <button type="button" className="pill" disabled={inId === '' && outId === '' && group === ''} onClick={clear}>
           Clear
         </button>
+        <TacticPicker className={styles.select} tactics={tactic.tactics} value={tactic.tacticId} onChange={tactic.setTacticId} error={tactic.error} />
         {anyPreferred ? (
           <button
             type="button"
@@ -193,7 +200,7 @@ export function PairsPage() {
           </button>
         ) : (
           <span className="muted">
-            My roles: none preferred yet. <Link to="/roles">Mark roles on Roles</Link>.
+            My roles: choose a tactic that has roles. <Link to="/tactics">Set up tactics</Link>.
           </span>
         )}
       </div>

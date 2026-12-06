@@ -24,7 +24,7 @@ export interface CardLine {
   warn?: boolean;
   /** A short badge after the text, such as Loan. */
   badge?: string;
-  /** A best role from all roles, because none of the preferred roles applies; shown muted as on the Roster. */
+  /** A best role from all roles, because none of the chosen tactic's roles applies, or there is no tactic; shown muted as on the Roster. */
   fallback?: boolean;
   /** Hover text for the line. */
   title?: string;
@@ -59,7 +59,7 @@ function scoreLine(label: string, best: BestRole | null): CardLine {
     fallback: !best.preferred,
     title: best.preferred
       ? `${label}: ${best.name}`
-      : `${label}: none of your preferred roles applies, so this is the best of all roles.`,
+      : `${label}: no tactic role applies, so this is the best of all roles.`,
   };
 }
 

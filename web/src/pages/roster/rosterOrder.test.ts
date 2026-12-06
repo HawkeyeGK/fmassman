@@ -28,7 +28,7 @@ const PLAYERS = [
   player('5', { name: 'Ed Zimmer', age: 28, tagIds: ['old', 'gone'] }),
 ];
 
-const ROWS = rosterRows(PLAYERS, null, undefined);
+const ROWS = rosterRows(PLAYERS, null, new Set(), undefined);
 
 function view(overrides: { filter?: Partial<PlayerFilter>; sorting?: SortingState; search?: string } = {}) {
   return {
@@ -61,7 +61,7 @@ describe('rosterOrder', () => {
     strong.attrs = { ...strong.attrs, Strength: 20, JumpingReach: 20 };
     const weak = player('7', { name: 'Gu Ash' });
     weak.attrs = { ...weak.attrs, Strength: 1, JumpingReach: 1 };
-    const rows = rosterRows([weak, PLAYERS[0]!, strong], null, undefined);
+    const rows = rosterRows([weak, PLAYERS[0]!, strong], null, new Set(), undefined);
     const sorting = [{ id: 'athleticism', desc: true }];
     expect(rosterOrder(rows, TAGS, view({ filter: ALL, sorting }))).toEqual(['6', '1', '7']);
   });
@@ -90,7 +90,7 @@ describe('rosterOrder', () => {
   });
 
   it('rosterOrder_SortsByBestRole_WithTheStoredRoles', () => {
-    const rows = rosterRows(PLAYERS, baselineRoles(), undefined);
+    const rows = rosterRows(PLAYERS, baselineRoles(), new Set(), undefined);
     const order = rosterOrder(rows, TAGS, view({ filter: ALL, sorting: [{ id: 'bestIn', desc: true }] }));
     expect(order).toHaveLength(5);
     const scores = order.map((id) => rows.find((r) => r.player.uniqueId === id)!.bestIn!.score.value);

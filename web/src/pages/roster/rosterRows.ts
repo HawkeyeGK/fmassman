@@ -73,8 +73,8 @@ export function expiresSoon(expires: string | 'none' | undefined, gameDate: stri
 }
 
 /**
- * The player's best role in the phase among the preferred roles (owner decision, 2026-12-03).
- * When no preferred role applies to the player in that phase, every role counts, and the result
+ * The player's best role in the phase among the chosen tactic's roles (owner decision, 2026-12-03).
+ * When none of the chosen tactic's roles applies to the player in that phase, every role counts, and the result
  * says so, so the page can mark it.
  */
 function best(player: Player, roles: readonly Role[], preferredIds: ReadonlySet<string>, phase: Role['phase']): BestRole | null {
@@ -85,7 +85,7 @@ function best(player: Player, roles: readonly Role[], preferredIds: ReadonlySet<
 }
 
 /**
- * The row for a player. preferredIds are the preferred roles' ids. lastGameDate is the save's
+ * The row for a player. preferredIds are the ids of the chosen tactic's roles. lastGameDate is the save's
  * latest import date, used for contract expiry; without one the player's own date is used.
  */
 export function rosterRow(
@@ -117,9 +117,9 @@ export function rosterRow(
 export function rosterRows(
   players: Iterable<Player>,
   storedRoles: readonly StoredRole[] | null,
+  preferredIds: ReadonlySet<string>,
   lastGameDate: string | undefined,
 ): RosterRow[] {
   const roles = storedRoles ? toCalcRoles(storedRoles) : null;
-  const preferredIds = new Set((storedRoles ?? []).filter((r) => r.preferred).map((r) => r.id));
   return [...players].map((p) => rosterRow(p, roles, preferredIds, lastGameDate));
 }

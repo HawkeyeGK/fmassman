@@ -7,8 +7,9 @@ import { addHeading, placeCard } from './boardConfig';
 import { createBoard as storeBoard, loadBoards } from './boards';
 import { setTag } from './playerEdits';
 import { loadPlayers, writePlayer } from './players';
-import { baselineRoles, setPreferred, setWeight } from './roleConfig';
+import { baselineRoles, setWeight } from './roleConfig';
 import { createSave } from './saves';
+import { addTactic, setTacticRole } from './tacticConfig';
 import { CURRENT_SAVE_KEY, createAppStore } from './store';
 import { createTag, loadTags } from './tags';
 import { clearFirestore, memoryStorage, signInAs, signOutTestUser } from './testing/emulator';
@@ -315,12 +316,12 @@ describe('store roles', () => {
     await store.start();
     const id = baselineRoles()[0]!.id;
 
-    await store.changeRoles((roles) => setPreferred(roles, id, true));
-    expect(store.getState().roles?.find((r) => r.id === id)?.preferred).toBe(true);
+    await store.changeRoles((roles) => setWeight(roles, id, 'Pace', 9));
+    expect(store.getState().roles?.find((r) => r.id === id)?.weights.Pace).toBe(9);
 
     const fresh = createAppStore(memoryStorage());
     await fresh.start();
-    expect(fresh.getState().roles?.find((r) => r.id === id)?.preferred).toBe(true);
+    expect(fresh.getState().roles?.find((r) => r.id === id)?.weights.Pace).toBe(9);
   });
 
   it('changeRoles_KeepsEveryChange_WhenMadeQuickly', async () => {
@@ -329,13 +330,13 @@ describe('store roles', () => {
     const [a, b] = baselineRoles();
 
     await Promise.all([
-      store.changeRoles((roles) => setPreferred(roles, a!.id, true)),
+      store.changeRoles((roles) => setWeight(roles, a!.id, 'Pace', 8)),
       store.changeRoles((roles) => setWeight(roles, b!.id, 'Pace', 9)),
     ]);
     const fresh = createAppStore(memoryStorage());
     await fresh.start();
     const stored = fresh.getState().roles!;
-    expect(stored.find((r) => r.id === a!.id)?.preferred).toBe(true);
+    expect(stored.find((r) => r.id === a!.id)?.weights.Pace).toBe(8);
     expect(stored.find((r) => r.id === b!.id)?.weights.Pace).toBe(9);
   });
 
@@ -375,10 +376,10 @@ describe('store roles', () => {
     expect(store.getState().rolesInvalid).toBe(false);
   });
 
-  it('resetRoles_RepairsInvalidStoredRolesKeepingReadableTicks', async () => {
+  it('resetRoles_RepairsInvalidStoredRoles', async () => {
     const id = baselineRoles()[0]!.id;
     await setDoc(doc(firebase().db, 'config', 'roles'), {
-      roles: [{ id, preferred: true, weights: 'broken' }, { id: 'gone', preferred: true }],
+      roles: [{ id, weights: 'broken' }, { id: 'gone' }],
     });
     const store = createAppStore(memoryStorage());
     await store.start();
@@ -388,7 +389,7 @@ describe('store roles', () => {
     expect(state.rolesStatus).toBe('ready');
     expect(state.rolesInvalid).toBe(false);
     expect(state.rolesError).toBeNull();
-    expect(state.roles?.filter((r) => r.preferred).map((r) => r.id)).toEqual([id]);
+    expect(state.roles).toEqual(baselineRoles());
 
     const fresh = createAppStore(memoryStorage());
     await fresh.start();
@@ -402,16 +403,72 @@ describe('store roles', () => {
     await expect(store.resetRoles()).rejects.toThrow('The roles have not loaded yet.');
   });
 
-  it('resetRoles_RestoresBaselineAndKeepsPreferred', async () => {
+  it('resetRoles_RestoresBaseline', async () => {
     const store = createAppStore(memoryStorage());
     await store.start();
     const id = baselineRoles()[0]!.id;
-    await store.changeRoles((roles) => setWeight(setPreferred(roles, id, true), id, 'Pace', 10));
+    await store.changeRoles((roles) => setWeight(roles, id, 'Pace', 10));
 
     await store.resetRoles();
     const after = store.getState().roles!.find((r) => r.id === id)!;
-    expect(after.preferred).toBe(true);
     expect(after.weights).toEqual(baselineRoles()[0]!.weights);
+  });
+});
+
+describe('store tactics', () => {
+  it('start_LoadsNoTactics_WhenNothingStored', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    expect(store.getState().tacticsStatus).toBe('ready');
+    expect(store.getState().tactics).toEqual([]);
+  });
+
+  it('changeTactics_WritesAndUpdatesTheStore', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    await store.changeTactics((all) => addTactic(all, 'Gegenpress', 'a'));
+    expect(store.getState().tactics).toHaveLength(1);
+
+    const fresh = createAppStore(memoryStorage());
+    await fresh.start();
+    expect(fresh.getState().tactics).toEqual([{ id: 'a', name: 'Gegenpress', inRoles: [], outRoles: [] }]);
+  });
+
+  it('changeTactics_KeepsEveryChange_WhenMadeQuickly', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    await store.changeTactics((all) => addTactic(all, 'One', 'a'));
+    await Promise.all([
+      store.changeTactics((all) => setTacticRole(all, 'a', 'InPossession', 'r1', true)),
+      store.changeTactics((all) => setTacticRole(all, 'a', 'OutPossession', 'r2', true)),
+    ]);
+    const fresh = createAppStore(memoryStorage());
+    await fresh.start();
+    expect(fresh.getState().tactics![0]).toMatchObject({ inRoles: ['r1'], outRoles: ['r2'] });
+  });
+
+  it('changeTactics_RejectsAndKeepsTactics_WhenChangeInvalid', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    await store.changeTactics((all) => addTactic(all, 'One', 'a'));
+    await expect(store.changeTactics((all) => addTactic(all, 'one', 'b'))).rejects.toThrow('already a tactic');
+    expect(store.getState().tactics).toHaveLength(1);
+  });
+
+  it('resetRoles_LeavesTactics', async () => {
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    await store.changeTactics((all) => addTactic(all, 'One', 'a'));
+    await store.resetRoles();
+    expect(store.getState().tactics).toHaveLength(1);
+  });
+
+  it('start_ReportsTacticsError_WhenAccessRefused', async () => {
+    await signInAs('someone.else@example.com');
+    const store = createAppStore(memoryStorage());
+    await store.start();
+    expect(store.getState().tacticsStatus).toBe('error');
+    expect(store.getState().tactics).toBeNull();
   });
 });
 

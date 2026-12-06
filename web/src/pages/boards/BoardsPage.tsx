@@ -80,6 +80,8 @@ function NameInput({ initial, label, onSave, onCancel }: { initial: string; labe
   );
 }
 
+const NO_PREFERRED_ROLES: ReadonlySet<string> = new Set();
+
 export function BoardsPage() {
   const { boardId } = useParams();
   const store = useAppStore();
@@ -100,7 +102,8 @@ export function BoardsPage() {
   }, [boardId]);
 
   const calcRoles = useMemo(() => (roles ? toCalcRoles(roles) : null), [roles]);
-  const preferredIds = useMemo(() => new Set((roles ?? []).filter((r) => r.preferred).map((r) => r.id)), [roles]);
+  // Boards show best roles of no tactic until they get a tactic of their own (docs/FM27-DESIGN.md section 12).
+  const preferredIds = NO_PREFERRED_ROLES;
   const lastGameDate = saves?.find((s) => s.id === currentSaveId)?.lastGameDate;
 
   /** Runs a change, showing that it is saving and any error it ends with. */

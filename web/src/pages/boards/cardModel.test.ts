@@ -61,7 +61,7 @@ describe('cardModel', () => {
     for (const line of content.lines) {
       expect(line.text).toMatch(/^\d+\.\d$/);
       expect(line.pm).toMatch(/^(±\d+)?$/);
-      // No preferred roles, so these are the best of every role, shown as fallbacks.
+      // No tactic roles, so these are the best of every role, shown as fallbacks.
       expect(line.fallback).toBe(true);
     }
   });

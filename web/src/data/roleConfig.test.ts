@@ -4,31 +4,29 @@ import {
   DEFAULT_NEW_WEIGHT,
   attrsForRole,
   describeProblems,
-  readablePreferred,
   baselineRoles,
   removeWeight,
   resetToBaseline,
   rolesProblems,
-  setPreferred,
+  withoutPreferred,
   setWeight,
   toCalcRoles,
 } from './roleConfig';
 import type { StoredRole } from './types';
 
 const striker: StoredRole = {
-  id: 'ip-st', name: 'Poacher', category: 'Striker', phase: 'InPossession', preferred: false,
+  id: 'ip-st', name: 'Poacher', category: 'Striker', phase: 'InPossession', 
   weights: { Finishing: 3, Pace: 2 },
 };
 const keeper: StoredRole = {
-  id: 'op-gk', name: 'Goalkeeper', category: 'Goalkeeper', phase: 'OutPossession', preferred: true,
+  id: 'op-gk', name: 'Goalkeeper', category: 'Goalkeeper', phase: 'OutPossession',
   weights: { Reflexes: 3, Handling: 2 },
 };
 
 describe('baselineRoles', () => {
-  it('baselineRoles_HasEightyEightValidRolesNonePreferred', () => {
+  it('baselineRoles_HasEightyEightValidRoles', () => {
     const roles = baselineRoles();
     expect(roles).toHaveLength(88);
-    expect(roles.some((r) => r.preferred)).toBe(false);
     expect(rolesProblems(roles)).toEqual([]);
   });
 
@@ -53,24 +51,16 @@ describe('toCalcRoles', () => {
 });
 
 describe('resetToBaseline', () => {
-  it('resetToBaseline_ReplacesWeightsAndKeepsPreferred_WhenRoleStillInBaseline', () => {
-    const baseline = baselineRoles();
-    const first = baseline[0]!;
-    const edited: StoredRole = { ...first, preferred: true, weights: { Pace: 10 } };
-
-    const reset = resetToBaseline([edited]);
-    expect(reset).toHaveLength(88);
-    const after = reset.find((r) => r.id === first.id)!;
-    expect(after.weights).toEqual(first.weights);
-    expect(after.preferred).toBe(true);
-    expect(reset.filter((r) => r.preferred).map((r) => r.id)).toEqual([first.id]);
+  it('resetToBaseline_ReturnsTheBaselineRoles', () => {
+    expect(resetToBaseline()).toEqual(baselineRoles());
   });
+});
 
-  it('resetToBaseline_DropsPreferred_WhenRoleNoLongerInBaseline', () => {
-    const gone: StoredRole = { ...striker, id: 'not-in-baseline', preferred: true };
-    const reset = resetToBaseline([gone]);
-    expect(reset.some((r) => r.id === 'not-in-baseline')).toBe(false);
-    expect(reset.some((r) => r.preferred)).toBe(false);
+describe('withoutPreferred', () => {
+  it('withoutPreferred_DropsTheOldPreferredField_AndKeepsTheRest', () => {
+    const old = [{ ...striker, preferred: true }] as unknown as StoredRole[];
+    expect(withoutPreferred(old)).toEqual([striker]);
+    expect('preferred' in withoutPreferred(old)[0]!).toBe(false);
   });
 });
 
@@ -121,11 +111,10 @@ describe('rolesProblems', () => {
     expect(rolesProblems([{ ...striker, id: '' }])).toEqual(['Poacher (): id must be a non-empty text']);
   });
 
-  it('rolesProblems_Reports_WhenPhaseOrPreferredInvalid', () => {
-    const bad = { ...striker, phase: 'Sideways', preferred: 'yes' };
+  it('rolesProblems_Reports_WhenPhaseInvalid', () => {
+    const bad = { ...striker, phase: 'Sideways' };
     expect(rolesProblems([bad])).toEqual([
       'Poacher (ip-st): phase Sideways is not allowed',
-      'Poacher (ip-st): preferred must be true or false',
     ]);
   });
 });
@@ -147,33 +136,9 @@ describe('role edits', () => {
     expect(removeWeight([striker], 'ip-st', 'Pace')[0]!.weights).toEqual({ Finishing: 3 });
   });
 
-  it('setPreferred_SetsTheTick', () => {
-    const next = setPreferred([striker, keeper], 'ip-st', true);
-    expect(next.map((r) => r.preferred)).toEqual([true, true]);
-  });
-
   it('roleEdits_Throw_WhenRoleUnknown', () => {
     expect(() => setWeight([striker], 'nope', 'Pace', 3)).toThrow('That role does not exist.');
     expect(() => removeWeight([striker], 'nope', 'Pace')).toThrow('That role does not exist.');
-    expect(() => setPreferred([striker], 'nope', true)).toThrow('That role does not exist.');
-  });
-});
-
-describe('readablePreferred', () => {
-  it('readablePreferred_KeepsTicksOfEntriesWithAnId', () => {
-    const raw = [
-      { id: 'a', preferred: true, weights: 'broken' },
-      { id: 'b', preferred: false },
-      { id: 'c', preferred: 'yes' },
-      { preferred: true },
-      'not a role',
-    ];
-    expect(readablePreferred(raw)).toEqual([{ id: 'a', preferred: true }]);
-  });
-
-  it('readablePreferred_ReturnsEmpty_WhenNotAList', () => {
-    expect(readablePreferred({ roles: 1 })).toEqual([]);
-    expect(readablePreferred(undefined)).toEqual([]);
   });
 });
 

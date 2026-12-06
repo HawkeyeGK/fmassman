@@ -36,6 +36,10 @@ service cloud.firestore {
       allow read, write: if isOwner();
     }
 
+    match /config/tactics {
+      allow read, write: if isOwner();
+    }
+
     // Anything not listed above is denied to every browser.
   }
 }

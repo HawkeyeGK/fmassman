@@ -5,7 +5,7 @@ import { roleFits } from '../../calc/roleFit';
 import { baselineRoles, toCalcRoles } from '../../data/roleConfig';
 import { testPlayer } from '../../data/testing/fixtures';
 import type { Player, PlayerInput, StoredRole } from '../../data/types';
-import { attrDisplay, attrSections, colourScale, gridRows, heightText, tagsShown } from './playerModel';
+import { attrDisplay, attrSections, colourScale, heightText, roleList, tagsShown } from './playerModel';
 
 function player(id: string, overrides: Partial<PlayerInput> = {}): Player {
   return { ...testPlayer(id, overrides), updatedAt: { toMillis: () => 0 } as Player['updatedAt'] };
@@ -64,30 +64,43 @@ describe('playerModel', () => {
     expect(heightText(undefined)).toBe('');
   });
 
-  it('gridRows_ListsOutfieldCategoriesInOrder_WithoutGoalkeeper', () => {
-    const rows = gridRows(player('1'), roles, 'InPossession');
-    expect(rows.map((r) => r.category)).toEqual([
-      'Center Back', 'Full Back', 'Wing Back', 'Defensive Midfield', 'Central Midfield',
-      'Attacking Midfield', 'Outside Midfield', 'Wing', 'Striker',
-    ]);
-    const cb = rows[0]!.cells.map((c) => c.name);
-    expect(cb).toEqual([...cb].sort((a, b) => a.localeCompare(b)));
+  it('roleList_ListsEveryOutfieldRole_WithoutGoalkeeperRoles', () => {
+    const list = roleList(player('1'), roles, 'InPossession');
+    const expected = roleFits(player('1').attrs, false, toCalcRoles(roles), 'InPossession');
+    expect(list).toHaveLength(expected.length);
+    expect(list.some((r) => r.category === 'Goalkeeper')).toBe(false);
+    expect(new Set(list.map((r) => r.category)).size).toBe(9);
   });
 
-  it('gridRows_ShowsOnlyGoalkeeperRoles_ForGoalkeepers', () => {
-    const rows = gridRows(goalkeeper('1'), roles, 'OutPossession');
-    expect(rows.map((r) => r.category)).toEqual(['Goalkeeper']);
-    expect(rows[0]!.cells).toHaveLength(3);
+  it('roleList_ShowsOnlyGoalkeeperRoles_ForGoalkeepers', () => {
+    const list = roleList(goalkeeper('1'), roles, 'OutPossession');
+    expect(list.map((r) => r.category)).toEqual(['Goalkeeper', 'Goalkeeper', 'Goalkeeper']);
   });
 
-  it('gridRows_ScoresEachRoleAndMarksPreferred', () => {
+  it('roleList_ScoresEachRoleAndMarksPreferred', () => {
     const p = player('1', { attrs: attrsOf(14, { Pace: 18 }) });
     const marked = roles.map((r) => (r.id === 'inpossession-center-back-ball-playing-center-back' ? { ...r, preferred: true } : r));
-    const cells = gridRows(p, marked, 'InPossession').flatMap((r) => r.cells);
-    const expected = roleFits(p.attrs, false, toCalcRoles(marked), 'InPossession');
-    expect(cells).toHaveLength(expected.length);
-    for (const fit of expected) expect(cells.find((c) => c.id === fit.roleId)?.score).toEqual(fit.score);
-    expect(cells.filter((c) => c.preferred).map((c) => c.id)).toEqual(['inpossession-center-back-ball-playing-center-back']);
+    const list = roleList(p, marked, 'InPossession');
+    for (const fit of roleFits(p.attrs, false, toCalcRoles(marked), 'InPossession')) {
+      expect(list.find((r) => r.id === fit.roleId)?.score).toEqual(fit.score);
+    }
+    expect(list.filter((r) => r.preferred).map((r) => r.id)).toEqual(['inpossession-center-back-ball-playing-center-back']);
+  });
+
+  it('roleList_StartsWithBestScoreFirst_AndBreaksTiesByName', () => {
+    const list = roleList(player('1', { attrs: attrsOf(14, { Pace: 18 }) }), roles, 'InPossession');
+    for (let i = 1; i < list.length; i++) {
+      const [a, b] = [list[i - 1]!, list[i]!];
+      expect(a.score.value).toBeGreaterThanOrEqual(b.score.value);
+      if (a.score.value === b.score.value) expect(a.name.localeCompare(b.name)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it('roleList_SortsByTheCalculatedScore_WhenAttributesAreUnknown', () => {
+    const unknown = { lo: 1, hi: 20 } as const;
+    const list = roleList(player('1', { attrs: attrsOf(unknown) }), roles, 'InPossession');
+    expect(list.some((r) => r.score.high > r.score.low)).toBe(true);
+    for (let i = 1; i < list.length; i++) expect(list[i - 1]!.score.value).toBeGreaterThanOrEqual(list[i]!.score.value);
   });
 
   it('colourScale_UsesRosterPlayersOfTheSameKind', () => {

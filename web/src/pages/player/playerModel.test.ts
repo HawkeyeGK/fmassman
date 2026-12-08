@@ -95,7 +95,7 @@ describe('playerModel', () => {
   });
 
   it('roleCells_ListsEveryOutfieldRole_WithoutGoalkeeperRoles', () => {
-    const cells = roleCells(player('1'), roles, 'InPossession');
+    const cells = roleCells(player('1'), roles, 'InPossession', new Set());
     const expected = roleFits(player('1').attrs, false, toCalcRoles(roles), 'InPossession');
     expect(cells).toHaveLength(expected.length);
     expect(cells.some((r) => r.category === 'Goalkeeper')).toBe(false);
@@ -103,22 +103,21 @@ describe('playerModel', () => {
   });
 
   it('roleCells_ShowsOnlyGoalkeeperRoles_ForGoalkeepers', () => {
-    const cells = roleCells(goalkeeper('1'), roles, 'OutPossession');
+    const cells = roleCells(goalkeeper('1'), roles, 'OutPossession', new Set());
     expect(cells.map((r) => r.category)).toEqual(['Goalkeeper', 'Goalkeeper', 'Goalkeeper']);
   });
 
   it('roleCells_ScoresEachRoleAndMarksPreferred', () => {
     const p = player('1', { attrs: attrsOf(14, { Pace: 18 }) });
-    const marked = roles.map((r) => (r.id === 'inpossession-center-back-ball-playing-center-back' ? { ...r, preferred: true } : r));
-    const cells = roleCells(p, marked, 'InPossession');
-    for (const fit of roleFits(p.attrs, false, toCalcRoles(marked), 'InPossession')) {
+    const cells = roleCells(p, roles, 'InPossession', new Set(['inpossession-center-back-ball-playing-center-back']));
+    for (const fit of roleFits(p.attrs, false, toCalcRoles(roles), 'InPossession')) {
       expect(cells.find((r) => r.id === fit.roleId)?.score).toEqual(fit.score);
     }
     expect(cells.filter((r) => r.preferred).map((r) => r.id)).toEqual(['inpossession-center-back-ball-playing-center-back']);
   });
 
   it('roleColumns_PutsCategoriesInCategoryOrder', () => {
-    const columns = roleColumns(roleCells(player('1'), roles, 'InPossession'));
+    const columns = roleColumns(roleCells(player('1'), roles, 'InPossession', new Set()));
     const ranks = columns.map((c) => categoryRank(c.category));
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     expect(columns[0]!.category).toBe('Center Back');
@@ -126,7 +125,7 @@ describe('playerModel', () => {
   });
 
   it('roleColumns_OrdersEachColumnBestScoreFirst', () => {
-    const columns = roleColumns(roleCells(player('1', { attrs: attrsOf(14, { Pace: 18 }) }), roles, 'InPossession'));
+    const columns = roleColumns(roleCells(player('1', { attrs: attrsOf(14, { Pace: 18 }) }), roles, 'InPossession', new Set()));
     for (const column of columns) {
       for (let i = 1; i < column.cells.length; i++) {
         expect(column.cells[i - 1]!.score.value).toBeGreaterThanOrEqual(column.cells[i]!.score.value);
@@ -142,7 +141,7 @@ describe('playerModel', () => {
 
   it('roleColumns_OrdersByTheCalculatedScore_WhenAttributesAreUnknown', () => {
     const unknown = { lo: 1, hi: 20 } as const;
-    const columns = roleColumns(roleCells(player('1', { attrs: attrsOf(unknown) }), roles, 'InPossession'));
+    const columns = roleColumns(roleCells(player('1', { attrs: attrsOf(unknown) }), roles, 'InPossession', new Set()));
     expect(columns.some((c) => c.cells.some((r) => r.score.high > r.score.low))).toBe(true);
     for (const column of columns) {
       for (let i = 1; i < column.cells.length; i++) {
@@ -152,12 +151,12 @@ describe('playerModel', () => {
   });
 
   it('roleColumns_HasOneColumn_ForGoalkeepers', () => {
-    const columns = roleColumns(roleCells(goalkeeper('1'), roles, 'InPossession'));
+    const columns = roleColumns(roleCells(goalkeeper('1'), roles, 'InPossession', new Set()));
     expect(columns.map((c) => c.category)).toEqual(['Goalkeeper']);
   });
 
   it('roleGridRows_StartsWithTheBestRoleOfEveryCategory', () => {
-    const columns = roleColumns(roleCells(player('1', { attrs: attrsOf(14, { Pace: 18 }) }), roles, 'InPossession'));
+    const columns = roleColumns(roleCells(player('1', { attrs: attrsOf(14, { Pace: 18 }) }), roles, 'InPossession', new Set()));
     const rows = roleGridRows(columns);
     expect(rows[0]!.map((c) => c?.id)).toEqual(columns.map((c) => c.cells[0]!.id));
   });

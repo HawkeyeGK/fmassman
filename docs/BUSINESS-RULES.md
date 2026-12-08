@@ -156,18 +156,24 @@ The owner wants to try different approaches here before settling on one. *(Owner
   *(Owner decision, 2026-12-02)*
 - Reset replaces the stored roles with the baseline. *(Owner decision, 2026-11-29)*
 - Roles are shared by every save. *(Owner decision, 2026-11-29)*
-- The owner can mark roles as preferred. Tactics from the previous version are not carried over;
-  preferred roles replace them. *(Owner decision, 2026-12-01)*
-- A player's best role in each phase is the best preferred role. When no preferred role applies
-  to the player in a phase, for example a goalkeeper when only outfield roles are preferred, or
-  when no role is preferred, it is the best of all roles, and the app shows that it is not a
-  preferred one. *(Owner decision, 2026-12-03)*
+- The owner can define named tactics, for example a gegenpress 4-2-3-1 and a counterattacking
+  4-3-3. A tactic has a name and two lists of roles: In possession and Out of possession. Names
+  are unique, ignoring capitals and spaces. Tactics are shared by every save. There is no default
+  tactic. Tactics from the previous version are not carried over. *(Owner decision, 2026-12-06;
+  replaces the 2026-12-01 decision that preferred roles replaced tactics)*
+- Each page that shows best roles has its own tactic choice: No tactic or one of the tactics. The
+  page remembers its choice in this browser, starts on No tactic, and a remembered tactic that was
+  deleted counts as No tactic. *(Owner decision, 2026-12-06)*
+- A player's best role in each phase is the best role within the chosen tactic. When no role of
+  the chosen tactic applies to the player in a phase, for example a goalkeeper when only outfield
+  roles are chosen, or with No tactic, it is the best of all roles, and the app shows that it is
+  not one of the tactic's roles. *(Owner decision, 2026-12-03; tactic wording 2026-12-06)*
 - Best fit for a position group picks the in-possession and out-of-possession pair with the
   highest average score across the group's players being shown. Goalkeepers are matched only with
   goalkeeper roles, and other players only with outfield roles; a pair never mixes the two.
   *(Owner decision, 2026-12-03)*
-- Reset keeps which roles are preferred, for every role that is still in the baseline. A role new
-  to the baseline starts as not preferred. *(Owner decision, 2026-12-01)*
+- Reset replaces the stored roles with the baseline and does not change tactics.
+  *(Owner decision, 2026-12-06)*
 
 ## 5. Tags
 
@@ -219,8 +225,24 @@ The owner wants to try different approaches here before settling on one. *(Owner
   competition registration). *(Owner decision, 2026-11-30)*
 - A player can be on any number of boards, once per board. Removing a card takes the player off
   that board only. *(Owner decision, 2026-11-30)*
-- Cards always show the player's latest data; nothing is copied or pushed. Each board chooses
-  which fields its cards show. *(Owner decision, 2026-11-30)*
+- Cards always show the player's latest data; nothing is copied or pushed. Every card on every
+  board has one layout and one size. *(Owner decision, 2026-11-30; one layout 2026-12-06)*
+- A card shows a pair of best roles, In possession and Out of possession, for each position the
+  player can play, best position first, at most four (a "+N" lists the rest). A position's roles
+  are those of its role category, found the same way as the position group from Best Pos
+  (section 6); positions with no category are ignored and positions with the same category share
+  a pair. The pair's roles are the best scoring In and Out role of that category, or a dash where
+  there is none. When a board has a tactic, only the tactic's roles count: a position with no
+  tactic role in a phase shows a dash for that phase. *(Owner decision, 2026-12-06)*
+- A board can have a tactic, chosen and changed at any time; every card on the board then uses
+  the tactic's roles. A new board has no tactic, and with no tactic every role of the category
+  counts, so a board is fully useful without one (for example to work out tactics on a new save).
+  There is no default tactic. A board whose tactic has been deleted behaves as a board with no
+  tactic. Tactics are shared by every save; the choice belongs to the board. *(Owner decision,
+  2026-12-06)*
+- The role pairs on a board's cards can show both phases, only In possession or only Out of
+  possession. This is a view setting remembered in the browser, not part of the board. Cards keep
+  the same size in every mode. *(Owner decision, 2026-12-06)*
 - When a player's status becomes Released or Scouted Cuts, their card is removed from every
   board in the save. If they later return to Roster or Scouted, they go back to the side list
   and are not placed on any board automatically. *(Owner decision, 2026-12-01)*

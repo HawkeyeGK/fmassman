@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router-dom';
-import { sortBoards, type BoardItemsEdit, type BoardWithId } from '../../data/boardConfig';
+import { TacticPicker } from '../../components/TacticPicker';
+import { boardTactic, sortBoards, type BoardItemsEdit, type BoardWithId } from '../../data/boardConfig';
+import { convertBoardLayout, needsLayoutConversion } from '../../data/boardLayout';
 import { toCalcRoles } from '../../data/roleConfig';
 import { useAppState, useAppStore } from '../../data/StoreProvider';
-import { CARD_VIEWS, type CardView } from '../../data/types';
 import { BoardCanvas } from './BoardCanvas';
-import { VIEW_LABELS } from './cardModel';
+import type { PairPhase } from './cardModel';
+import { forgetPhase, readPhase, writePhase } from './phaseMemory';
 import { SideList } from './SideList';
 import { forgetSideTags } from './sideTagMemory';
 import { forgetView } from './viewMemory';
@@ -14,6 +16,12 @@ import styles from './BoardsPage.module.css';
 // Squad Boards (docs/FM27-DESIGN.md section 12, BUSINESS-RULES section 7): the save's boards as
 // tabs, the open board's controls, the side list and the board. Rename, move and Delete act on
 // the open board (owner decision, 2026-12-04).
+
+const PHASE_CHOICES: readonly (readonly [PairPhase, string])[] = [
+  ['both', 'Both'],
+  ['in', 'In possession'],
+  ['out', 'Out of possession'],
+];
 
 function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -84,11 +92,13 @@ export function BoardsPage() {
   const { boardId } = useParams();
   const store = useAppStore();
   const navigate = useNavigate();
-  const { players, tags, roles, saves, currentSaveId, boards, boardsStatus, boardsError } = useAppState();
+  const { players, tags, roles, tactics, tacticsError, saves, currentSaveId, boards, boardsStatus, boardsError } = useAppState();
   const [naming, setNaming] = useState<'new' | 'rename' | null>(null);
   const [deleting, setDeleting] = useState<BoardWithId | null>(null);
   const [busy, setBusy] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // Phases chosen this visit, over what the browser remembers; both until one is chosen.
+  const [phases, setPhases] = useState<Readonly<Record<string, PairPhase>>>({});
 
   useEffect(() => {
     void store.loadBoards().catch(() => undefined);
@@ -100,7 +110,6 @@ export function BoardsPage() {
   }, [boardId]);
 
   const calcRoles = useMemo(() => (roles ? toCalcRoles(roles) : null), [roles]);
-  const preferredIds = useMemo(() => new Set((roles ?? []).filter((r) => r.preferred).map((r) => r.id)), [roles]);
   const lastGameDate = saves?.find((s) => s.id === currentSaveId)?.lastGameDate;
 
   /** Runs a change, showing that it is saving and any error it ends with. */
@@ -129,8 +138,19 @@ export function BoardsPage() {
 
   const sorted = sortBoards(boards);
   if (boardId === undefined && sorted.length > 0) return <Navigate to={`/boards/${encodeURIComponent(sorted[0]!.id)}`} replace />;
-  const board = boardId === undefined ? undefined : sorted.find((b) => b.id === boardId);
-  const index = board ? sorted.indexOf(board) : -1;
+  const stored = boardId === undefined ? undefined : sorted.find((b) => b.id === boardId);
+  // A board saved for the earlier card sizes is shown converted; it is stored only once the owner changes it.
+  const board = stored && convertBoardLayout(stored);
+  const index = stored ? sorted.indexOf(stored) : -1;
+  // A board whose tactic has been deleted shows, and behaves, as No tactic.
+  const tactic = board ? boardTactic(board, tactics) : undefined;
+  const phase: PairPhase = board ? (phases[board.id] ?? readPhase(window.localStorage, board.id)) : 'both';
+
+  function choosePhase(next: PairPhase) {
+    if (!board) return;
+    writePhase(window.localStorage, board.id, next);
+    setPhases((p) => ({ ...p, [board.id]: next }));
+  }
 
   function createBoard(name: string) {
     void run(store.createBoard(name)).then((id) => {
@@ -210,23 +230,6 @@ export function BoardsPage() {
               Delete
             </button>
             <span className={styles.sep} />
-            <label className={styles.field}>
-              Cards show
-              <select
-                value={board.cardView}
-                disabled={busy > 0}
-                onChange={(e) => {
-                  const cardView = e.target.value as CardView;
-                  void run(store.setBoardOptions(board.id, { cardView }));
-                }}
-              >
-                {CARD_VIEWS.map((v) => (
-                  <option key={v} value={v}>
-                    {VIEW_LABELS[v]}
-                  </option>
-                ))}
-              </select>
-            </label>
             <button
               type="button"
               className={`pill${board.snap ? ' active' : ''}`}
@@ -236,6 +239,22 @@ export function BoardsPage() {
             >
               Snap to grid
             </button>
+            <span className={styles.sep} />
+            <TacticPicker
+              className={styles.select}
+              tactics={tactics ?? []}
+              value={tactic?.id ?? ''}
+              error={tacticsError}
+              disabled={busy > 0 || tactics === null}
+              onChange={(id) => void run(store.setBoardOptions(board.id, { tacticId: id === '' ? null : id }))}
+            />
+            <div className={styles.phaseGroup} role="group" aria-label="Role pairs shown">
+              {PHASE_CHOICES.map(([value, label]) => (
+                <button key={value} type="button" className={`pill${phase === value ? ' active' : ''}`} aria-pressed={phase === value} onClick={() => choosePhase(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         <span className="muted" aria-live="polite">
@@ -266,7 +285,9 @@ export function BoardsPage() {
             players={players}
             tags={tags}
             roles={calcRoles}
-            preferredIds={preferredIds}
+            tactic={tactic}
+            phase={phase}
+            layoutSaved={!needsLayoutConversion(stored!)}
             lastGameDate={lastGameDate}
             storage={window.localStorage}
             onEdit={onEdit}
@@ -285,6 +306,7 @@ export function BoardsPage() {
             if (!ok) return;
             forgetView(window.localStorage, target.id);
             forgetSideTags(window.localStorage, target.id);
+            forgetPhase(window.localStorage, target.id);
             navigate('/boards', { replace: true });
           });
         }}

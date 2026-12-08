@@ -12,7 +12,9 @@ either decided earlier (with its source named) or an implementation detail expla
 2026-11-30 the owner replaced the Miro integration with Squad Boards built into the app (section
 12), so there is no server code and no Cloud Run. On 2026-12-01 the owner replaced squad and
 shortlist with four statuses, made tags free per-save filters that an import can apply, and
-replaced tactics with preferred roles. The edits to other documents (section 13) are done.
+replaced tactics with preferred roles. On 2026-12-06 the owner brought named tactics back, with a
+tactic choice on each page, replacing the single set of preferred roles. The edits to other
+documents (section 13) are done.
 
 Already decided and not reopened here: CSV import from FM View Exporter, no FM26 data migrated,
 TypeScript, React with Vite, a static single-page app on Firebase Hosting, the browser talking to
@@ -37,6 +39,7 @@ saves/{saveId}/tags/{tagId}                      tags belong to a save
 saves/{saveId}/imports/{importId}                one record per import (counts, errors)
 saves/{saveId}/boards/{boardId}                  one per squad board (section 12)
 config/roles                                     every role in one document
+config/tactics                                   every tactic in one document
 ```
 
 Per-save and shared scope as agreed (owner, 2026-11-29): players, attribute history and tags belong to a
@@ -109,8 +112,12 @@ interface Tag {
 
 interface RolesConfig {           // config/roles
   roles: { id: string; name: string; category: string; phase: 'InPossession' | 'OutPossession';
-           preferred: boolean;    // shown by the "My roles" toggle; kept by Reset
            weights: Partial<Record<AttrKey, number>> }[];   // whole numbers 1-10, at least one (BUSINESS-RULES section 4)
+  updatedAt: Timestamp;
+}
+
+interface TacticsConfig {         // config/tactics
+  tactics: { id: string; name: string; inRoles: string[]; outRoles: string[] }[];   // role ids by phase; list order is display order
   updatedAt: Timestamp;
 }
 
@@ -141,6 +148,12 @@ Notes:
   the baseline (owner, 2026-12-02). Every change rewrites the whole document after the check in
   `web/src/data/roleConfig.ts`; the rules do not check roles. The last write wins if two tabs
   edit roles at once, which is accepted for one user (owner, 2026-12-02).
+- `config/tactics` is not written until the owner first creates a tactic; until then there are
+  none. Every change rewrites the whole document after the check in
+  `web/src/data/tacticConfig.ts`; the rules do not check its content. The last write wins if two
+  tabs edit at once, as with roles. Stored roles that still carry the old `preferred` field lose
+  it when roles load (owner, 2026-12-06). Each page's tactic choice is kept in the browser's
+  local storage, not in Firestore.
 - A tag change writes only the fields it changes, after the check in
   `web/src/data/tagConfig.ts`; the rules do not check tags. Tag names are unique in a save,
   checked in the app against the loaded tags. Delete first counts the players with the tag on the
@@ -211,6 +224,7 @@ service cloud.firestore {
     }
     match /saves/{saveId}/{document=**} { allow read, write: if isOwner(); }
     match /config/roles                 { allow read, write: if isOwner(); }
+    match /config/tactics               { allow read, write: if isOwner(); }
     // Anything not listed is denied to every browser. Boards live under saves/ (section 12).
   }
 }
@@ -485,7 +499,7 @@ Inside `web/src`:
 ```
 main.tsx, App.tsx          routes, layout, sign-in gate, error boundary
 auth/                      Google sign-in, owner check
-data/                      the only code that imports Firestore: store, saves, players, tags, roles
+data/                      the only code that imports Firestore: store, saves, players, tags, roles, tactics
 calc/                      section 5 (no Firebase, no React)
 import/                    CSV parsing and conversion (no Firebase, no React)
 pages/                     one folder per page in section 1
@@ -706,12 +720,14 @@ chosen in FM26 because it was the easiest path then, not as a requirement.
   menu as well as the Delete key.
 - Headings: free text placed anywhere on the board, added by double-clicking empty space and
   renamed by double-clicking.
-- Each card is filled with the player's position colour (docs/UI-DESIGN.md) and shows the pill, the name (a Scouted player has a dashed border and a "Scouted" label, section
-  7.1), a few fields, and the player's tags. Each board chooses what its cards show: best
-  roles with scores ("±" where uncertain), contract and playing time, or registration (age,
-  positions). Cards follow section 7.1.
+- Each card is filled with the player's position colour (docs/UI-DESIGN.md) and shows the name with the pill (a Scouted player has a dashed border and a "Scouted" label, section 7.1), a pair of best roles for each position, age, contract expiry, wage, playing time, foot icons, and the player's tags. All cards are one fixed size (322 by 176 board pixels) and have one layout. Cards follow section 7.1.
 - Pan and zoom are remembered per board in the browser only, so moving around never writes to
   Firestore.
+- A board has an optional tactic, chosen from the toolbar (No tactic, then each tactic) and saved
+  on the board at once; every card then shows the best roles of the tactic's In and Out role
+  lists only. The toolbar also has a Both / In possession / Out of possession switch for the role
+  pairs, remembered per board in the browser only (key `fmassman.boardPhase.<boardId>`); a board
+  with nothing remembered shows Both.
 
 **Data.**
 
@@ -719,7 +735,9 @@ chosen in FM26 because it was the easiest path then, not as a requirement.
 interface Board {                 // saves/{saveId}/boards/{boardId}
   name: string;
   order: number;                  // tab order
-  cardView: 'roles' | 'contract' | 'registration';
+  tacticId?: string;              // the tactic the cards use (config/tactics id); absent means No tactic
+  cardLayout?: 2;                 // positions are saved for the fixed card size; absent on boards saved before it
+  cardView?: 'roles' | 'contract' | 'registration'; // earlier boards only; removed when the board is converted
   snap: boolean;
   cards: Record<string, { x: number; y: number }>;       // key: player uniqueId
   headings: { id: string; text: string; x: number; y: number }[];
@@ -735,13 +753,26 @@ interface Board {                 // saves/{saveId}/boards/{boardId}
 - Moving a player to Released or Scouted Cuts removes their card from every board in the save
   (BUSINESS-RULES section 7). The save's boards are read (a few reads) and the status change and
   card removals are written in one batch. A player who returns goes back to the side list.
+- A board saved before the fixed card has no `cardLayout`. It opens with its card and heading
+  positions scaled to the new size (x by 322/200, y by 176 over the old height of the board's
+  `cardView`: 98 for Roles and Registration, 116 for Contract and playing time; rounded to the grid
+  when the board snaps) and is fitted rather than opened on its remembered view. Nothing is written
+  until the owner changes the board (a move, a drop, a removal, a heading, rename, snap or tab move);
+  that write also stores the converted positions and `cardLayout: 2` and removes `cardView`. New boards are
+  created with `cardLayout: 2` and no `cardView`.
+- `tacticId` is written alone, with the board's other fields untouched, and removed (field delete)
+  when the owner picks No tactic. If the stored tactic no longer exists in `config/tactics`, the
+  board is shown as No tactic; the stored id is left as it is until the owner next picks a tactic.
+  The tactics are loaded once into the store, as for the other pages. New boards have no `tacticId`.
 - The existing security rule for everything under a save covers boards.
 
 **Settled for the build (owner, 2026-12-04).**
 - No drag or pan-zoom library: pointer events and one CSS transform, as in the prototype.
-- Card fields: the per-board choice of three views. Roles: Best in and Best out by the Roster's
-  rule, with score and "±". Contract and playing time: salary, expiry (amber within a year),
-  playing time with Loan. Registration: age and positions.
+- Card fields (owner, 2026-12-06): one layout. Top row: name with pill. Left: a column header
+  (In possession, Out of possession) and a row per position (code, then the two best roles with
+  scores, "±" where uncertain). Right column: Age, Expires (bold and underlined on a tile within a
+  year), Wage, Playing time with Loan, and the left and right foot icons. Bottom: the chips.
+  Boards use all roles of a category until a board has a tactic (PR 7).
 - Chips on every card: derived chips first, worked out from player data and never stored ("No
   contract", and "Expiring" for a contract ending within a year of the save's latest in-game
   date), in amber; then the player's unarchived tags in tag order, in grey. No under-21 chip.

@@ -14,6 +14,8 @@ import {
   writeRosterSorting,
 } from './rosterMemory';
 import { filteredRows, ROSTER_KEY, ROSTER_SEARCH } from './rosterOrder';
+import { TacticPicker } from '../../components/TacticPicker';
+import { useTacticChoice } from '../tacticMemory';
 import { useRosterRows } from './useRosterRows';
 
 // The current save's players with their tags, derived attributes, total attributes and best roles
@@ -42,6 +44,7 @@ export function RosterPage() {
 
 function RosterTable({ saveId, tags, hasPlayers }: { saveId: string; tags: readonly TagWithId[]; hasPlayers: boolean }) {
   const rows = useRosterRows();
+  const tactic = useTacticChoice('roster');
   const columns = useMemo(() => rosterColumns(tags), [tags]);
   const [settings, setSettings] = useState(() =>
     readRosterSettings(localStorage, saveId, tags, columns.map((c) => c.id!)),
@@ -61,6 +64,7 @@ function RosterTable({ saveId, tags, hasPlayers }: { saveId: string; tags: reado
           writeRosterFilter(localStorage, saveId, filter);
         }}
       />
+      <TacticPicker tactics={tactic.tactics} value={tactic.tacticId} onChange={tactic.setTacticId} error={tactic.error} />
       {!hasPlayers ? (
         <p className="muted">
           No players in this save yet. <Link to="/import">Import an export</Link> to add them.

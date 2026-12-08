@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { attrLabel, type AttrKey } from '../../calc/attrs';
-import { DEFAULT_NEW_WEIGHT, MAX_WEIGHT, MIN_WEIGHT, removeWeight, setPreferred, setWeight } from '../../data/roleConfig';
+import { DEFAULT_NEW_WEIGHT, MAX_WEIGHT, MIN_WEIGHT, removeWeight, setWeight } from '../../data/roleConfig';
 import { useAppState, useAppStore } from '../../data/StoreProvider';
 import type { StoredRole } from '../../data/types';
 import { addableAttrs, parseWeight, roleGroups, weightedAttrs, type RoleView } from './roleList';
@@ -166,8 +166,7 @@ function ResetDialog({ dialog, onReset }: { dialog: RefObject<HTMLDialogElement 
     <dialog ref={dialog} className={styles.dialog} aria-labelledby="reset-title">
       <h2 id="reset-title">Reset to baseline?</h2>
       <p>
-        Every role&apos;s weights go back to the baseline that ships with the app. Preferred ticks are kept for roles
-        still in the baseline.
+        Every role&apos;s weights go back to the baseline that ships with the app. Tactics are not changed.
       </p>
       <form method="dialog" className={styles.dialogActions}>
         <button type="submit" className="pill" value="cancel">
@@ -211,7 +210,7 @@ export function RolesPage() {
         <h1>Roles</h1>
         <p role="alert" className={styles.error}>
           Could not load the roles: {rolesError}{' '}
-          {rolesInvalid ? 'Reset to baseline replaces them; preferred ticks that can still be read are kept.' : 'Reload the page to try again.'}
+          {rolesInvalid ? 'Reset to baseline replaces them.' : 'Reload the page to try again.'}
         </p>
         {rolesInvalid && (
           <button type="button" className="pill" disabled={saving > 0} onClick={() => resetDialog.current?.showModal()}>
@@ -239,7 +238,6 @@ export function RolesPage() {
   const groups = roleGroups(roles, view);
   const shown = groups.flatMap((g) => g.roles);
   const selected = shown.find((r) => r.id === selectedId) ?? null;
-  const preferredCount = roles.filter((r) => r.preferred).length;
 
   return (
     <section>
@@ -258,7 +256,6 @@ export function RolesPage() {
             </button>
           ))}
         </div>
-        <span className="muted">{preferredCount} preferred</span>
         <span className={`muted ${styles.status}`} aria-live="polite">
           {saving > 0 ? 'Saving…' : ''}
         </span>
@@ -280,16 +277,6 @@ export function RolesPage() {
               <ul>
                 {g.roles.map((r) => (
                   <li key={r.id} className={r.id === selectedId ? styles.selected : undefined}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Preferred: ${r.name}, ${PHASE_LABEL[r.phase]}`}
-                      title="Preferred"
-                      checked={r.preferred}
-                      onChange={(e) => {
-                        const preferred = e.target.checked;
-                        void save(store.changeRoles((all) => setPreferred(all, r.id, preferred)));
-                      }}
-                    />
                     <button type="button" className={styles.roleName} onClick={() => setSelectedId(r.id)}>
                       {r.name}
                     </button>
@@ -302,7 +289,7 @@ export function RolesPage() {
         {selected ? (
           <RoleEditor key={selected.id} role={selected} onChange={(change) => save(store.changeRoles(change))} />
         ) : (
-          <p className="muted">Select a role to edit its weights. Tick a role to mark it as preferred.</p>
+          <p className="muted">Select a role to edit its weights.</p>
         )}
       </div>
 

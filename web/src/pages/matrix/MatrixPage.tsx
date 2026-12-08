@@ -9,6 +9,8 @@ import { PlayerFilters } from '../../components/PlayerFilters';
 import { PlayerName } from '../../components/PlayerName';
 import { compareNames } from '../../components/playerNames';
 import { useAppState } from '../../data/StoreProvider';
+import { TacticPicker } from '../../components/TacticPicker';
+import { useTacticChoice } from '../tacticMemory';
 import type { Player, StoredRole, TagWithId } from '../../data/types';
 import {
   matrixSorting,
@@ -41,9 +43,10 @@ const PHASE_LONG = { InPossession: 'in possession', OutPossession: 'out of posse
 const col = createColumnHelper<MatrixRow>();
 
 export function MatrixPage() {
-  const { players, tags, roles, rolesStatus, currentSaveId } = useAppState();
+  const { players, tags, roles, rolesStatus, tacticsStatus, currentSaveId } = useAppState();
+  const tacticsLoading = tacticsStatus === 'loading' || tacticsStatus === 'idle';
 
-  if (players === null || tags === null || currentSaveId === null || rolesStatus === 'loading' || rolesStatus === 'idle') {
+  if (players === null || tags === null || currentSaveId === null || rolesStatus === 'loading' || rolesStatus === 'idle' || tacticsLoading) {
     return <p className="muted">Loading…</p>;
   }
   if (roles === null) {
@@ -73,10 +76,12 @@ function Matrix({
   const [search, setSearch] = useState(() => readMatrixSearch(saveId));
   const { mode, category, group } = settings.controls;
 
-  const anyPreferred = startsWithMyRoles(roles);
-  // My roles starts on when any role is preferred; with none it stays off.
+  const tactic = useTacticChoice('matrix');
+  const preferredIds = tactic.preferredIds;
+  const anyPreferred = startsWithMyRoles(preferredIds);
+  // My roles starts on when the chosen tactic has any role; with none it stays off.
   const myRoles = anyPreferred && (settings.controls.myRoles ?? true);
-  const columns = useMemo(() => matrixColumns(roles, mode, { category, myRoles }), [roles, mode, category, myRoles]);
+  const columns = useMemo(() => matrixColumns(roles, mode, { category, myRoles, preferredIds }), [roles, mode, category, myRoles, preferredIds]);
   const allRows = useMemo(
     () => matrixRows([...players.values()], columns, roles, mode, group),
     [players, roles, columns, mode, group],
@@ -177,6 +182,7 @@ function Matrix({
             </label>
           </>
         )}
+        <TacticPicker className={styles.select} tactics={tactic.tactics} value={tactic.tacticId} onChange={tactic.setTacticId} error={tactic.error} />
         {anyPreferred ? (
           <button
             type="button"
@@ -188,7 +194,7 @@ function Matrix({
           </button>
         ) : (
           <span className="muted">
-            My roles: none preferred yet. <Link to="/roles">Mark roles on Roles</Link>.
+            My roles: choose a tactic that has roles. <Link to="/tactics">Set up tactics</Link>.
           </span>
         )}
       </div>
@@ -206,8 +212,8 @@ function Matrix({
           No roles to show.{' '}
           {myRoles &&
             (mode === 'Goalkeepers'
-              ? 'None of your preferred roles is a goalkeeper role: turn off My roles or mark goalkeeper roles as preferred on Roles.'
-              : 'None of your preferred roles is in this view: turn off My roles or choose another category.')}
+              ? 'The chosen tactic has no goalkeeper role: turn off My roles or add goalkeeper roles to the tactic on Tactics.'
+              : "None of the chosen tactic's roles is in this view: turn off My roles or choose another category.")}
         </p>
       ) : (
         <DataTable

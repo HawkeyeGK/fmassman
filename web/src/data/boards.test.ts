@@ -1,7 +1,8 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BoardFields } from './boardConfig';
-import { createBoard, deleteBoard, editBoardItems, loadBoards, reorderBoards, updateBoard } from './boards';
+import { createBoard, deleteBoard, editBoardItems, loadBoards, reorderBoards, saveConvertedLayout, updateBoard } from './boards';
+import { convertBoardLayout } from './boardLayout';
 import { firebase } from './firebase';
 import { createSave } from './saves';
 import { clearFirestore, signInAs, signOutTestUser } from './testing/emulator';
@@ -26,6 +27,54 @@ async function stored(saveId: string, boardId: string) {
 }
 
 describe('boards', () => {
+  it('createBoard_StoresTheLayoutMarkerAndNoCardView_ForANewBoard', async () => {
+    const save = await createSave('A');
+    const created = await createBoard(save.id, { name: 'New', order: 0, cardLayout: 2, snap: true, cards: {}, headings: [] });
+    const data = await stored(save.id, created.id);
+    expect(data?.cardLayout).toBe(2);
+    expect(data).not.toHaveProperty('cardView');
+  });
+
+  it('saveConvertedLayout_WritesPositionsAndMarker_AndRemovesCardView', async () => {
+    const save = await createSave('A');
+    const old = await createBoard(
+      save.id,
+      fields('Depth', 0, { cardView: 'registration', snap: false, cards: { a: { x: 200, y: 98 }, 'b.c': { x: 0, y: 0 } }, headings: [{ id: 'h', text: 'GK', x: 100, y: 49 }] }),
+    );
+    await saveConvertedLayout(save.id, convertBoardLayout(old));
+
+    const data = await stored(save.id, old.id);
+    expect(data?.cards).toEqual({ a: { x: 322, y: 176 }, 'b.c': { x: 0, y: 0 } });
+    expect(data?.headings).toEqual([{ id: 'h', text: 'GK', x: 161, y: 88 }]);
+    expect(data?.cardLayout).toBe(2);
+    expect(data).not.toHaveProperty('cardView');
+    expect(data?.name).toBe('Depth');
+    expect(data?.snap).toBe(false);
+  });
+
+  it('saveConvertedLayout_Throws_WhenTheBoardIsNotConverted', async () => {
+    const save = await createSave('A');
+    const old = await createBoard(save.id, fields('Depth', 0));
+    await expect(saveConvertedLayout(save.id, old)).rejects.toThrow('its layout has not been converted');
+    expect((await stored(save.id, old.id))?.cardView).toBe('roles');
+  });
+
+  it('saveConvertedLayout_Throws_WhenBoardDeleted', async () => {
+    const save = await createSave('A');
+    const old = await createBoard(save.id, fields('Depth', 0));
+    await deleteBoard(save.id, old.id);
+    await expect(saveConvertedLayout(save.id, convertBoardLayout(old))).rejects.toThrow();
+    expect(await loadBoards(save.id)).toEqual([]);
+  });
+
+  it('saveConvertedLayout_LeavesACardPlacedMeanwhile_AsStored', async () => {
+    const save = await createSave('A');
+    const old = await createBoard(save.id, fields('Depth', 0, { cards: { a: { x: 200, y: 98 } } }));
+    await editBoardItems(save.id, old.id, { place: { late: { x: 5, y: 5 } } });
+    await saveConvertedLayout(save.id, convertBoardLayout(old));
+    expect((await stored(save.id, old.id))?.cards).toEqual({ a: { x: 320, y: 180 }, late: { x: 5, y: 5 } });
+  });
+
   it('createBoard_StoresTheFieldsWithAServerTime', async () => {
     const save = await createSave('A');
     const created = await createBoard(save.id, fields('Squad depth', 0));
@@ -140,5 +189,38 @@ describe('boards', () => {
   it('deleteBoard_Throws_WhenIdUnusable', async () => {
     const save = await createSave('A');
     await expect(deleteBoard(save.id, 'a/b')).rejects.toThrow('That board id cannot be used.');
+  });
+
+  it('createBoard_StoresNoTacticId_WhenTheBoardHasNone', async () => {
+    const save = await createSave('A');
+    const created = await createBoard(save.id, fields('A', 0));
+    expect(await stored(save.id, created.id)).not.toHaveProperty('tacticId');
+  });
+
+  it('updateBoard_StoresTheTacticId_ThenRemovesItWhenCleared', async () => {
+    const save = await createSave('A');
+    const created = await createBoard(save.id, fields('A', 0));
+    await updateBoard(save.id, { ...created, tacticId: 't1' }, ['tacticId']);
+    expect((await stored(save.id, created.id))?.tacticId).toBe('t1');
+    expect((await loadBoards(save.id))[0]!.tacticId).toBe('t1');
+
+    await updateBoard(save.id, created, ['tacticId']);
+    expect(await stored(save.id, created.id)).not.toHaveProperty('tacticId');
+  });
+
+  it('updateBoard_WritingSnap_LeavesTheTacticAsStored', async () => {
+    const save = await createSave('A');
+    const created = await createBoard(save.id, fields('A', 0, { tacticId: 't1' }));
+    await updateBoard(save.id, { ...created, snap: false }, ['snap']);
+    const data = await stored(save.id, created.id);
+    expect(data?.tacticId).toBe('t1');
+    expect(data?.snap).toBe(false);
+  });
+
+  it('updateBoard_Throws_WhenTheTacticIdCannotBeUsed', async () => {
+    const save = await createSave('A');
+    const created = await createBoard(save.id, fields('A', 0));
+    await expect(updateBoard(save.id, { ...created, tacticId: 'a/b' }, ['tacticId'])).rejects.toThrow('tactic id cannot be used');
+    await expect(createBoard(save.id, fields('B', 1, { tacticId: ' ' }))).rejects.toThrow('tactic id cannot be used');
   });
 });

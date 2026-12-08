@@ -35,7 +35,7 @@ describe('roleGroups', () => {
 });
 
 const role: StoredRole = {
-  id: 'r', name: 'R', category: 'Striker', phase: 'InPossession', preferred: false,
+  id: 'r', name: 'R', category: 'Striker', phase: 'InPossession',
   weights: { Pace: 2, Finishing: 3, Composure: 3 },
 };
 

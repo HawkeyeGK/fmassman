@@ -94,14 +94,18 @@ export interface RoleColumn {
  * The player's score for every role of the phase that applies to them. Goalkeepers get only the
  * Goalkeeper roles, and outfield players every other role (BUSINESS-RULES section 3).
  */
-export function roleCells(player: Player, roles: readonly StoredRole[], phase: Phase): RoleCell[] {
-  const preferred = new Set(roles.filter((r) => r.preferred).map((r) => r.id));
+export function roleCells(
+  player: Player,
+  roles: readonly StoredRole[],
+  phase: Phase,
+  preferredIds: ReadonlySet<string>,
+): RoleCell[] {
   return roleFits(player.attrs, player.isGoalkeeper, toCalcRoles(roles), phase).map((fit) => ({
     id: fit.roleId,
     name: fit.roleName,
     category: fit.category,
     score: fit.score,
-    preferred: preferred.has(fit.roleId),
+    preferred: preferredIds.has(fit.roleId),
   }));
 }
 
